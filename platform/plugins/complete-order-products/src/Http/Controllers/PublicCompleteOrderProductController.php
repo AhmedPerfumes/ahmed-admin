@@ -143,6 +143,7 @@ class PublicCompleteOrderProductController extends Controller
                 'product_id' => $product->id,
                 'product_name' => $item->custom_title ?: $product->name,
                 'product_name_ar' => $item->custom_title_ar ?: ($product->name_ar ?: $product->name),
+                'original_product_name' => $product->name,
                 'price' => number_format((float)$product->price, 2, '.', ''),
                 'sale_price' => $product->sale_price ? number_format((float)$product->sale_price, 2, '.', '') : null,
                 'discount' => $discount,

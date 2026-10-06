@@ -2541,24 +2541,7 @@ class OrderController extends Controller
 
     public function customerDetails(Request $request)
     {
-<<<<<<< HEAD
-        $customer = Auth::guard('api')->user();
-        if (!$customer) {
-            return response()->json(['message' => 'Unauthorizedsss'], 401);
-        }
-
-        $validator = Validator::make($request->all(), [
-            'customer_id'      => 'required'
-        ]);
-
-        if ($validator->fails()) {
-            return response()->json($validator->errors());
-        }
-
-        $customer = Customer::select('id', 'name', 'email', 'phone')->where('id', $request->input('customer_id'))->first();
-=======
         $customer = auth()->user() ?? Customer::find($request->input('customer_id'));
->>>>>>> 543d5c07ed7cbed4772210303a69eb9cd92e575e
 
         if(!$customer) {
             return response()->json(['message' => 'Customer Not Found'], 404);
@@ -2702,27 +2685,9 @@ class OrderController extends Controller
 
     public function customerAddressUpdate(Request $request)
     {
-<<<<<<< HEAD
-        $customer = Auth::guard('api')->user();
-        if (!$customer) {
-            return response()->json(['message' => 'Unauthorized'], 401);
-        }
-        // if($request->input('address_id') == -1) {
-        //     $validator = Validator::make($request->all(), [
-        //         'address_id'      => 'required',
-        //         'state' => 'required',
-        //         'city' => 'required',
-        //         'address' => 'required',
-        //         'customer_id' => 'required',
-        //         'name' => 'required',
-        //         'email' => 'required|email',
-        //         'mobile' => 'required',
-        //     ]);
-=======
         $authCustomer = auth()->user();
         $customerId = $authCustomer ? $authCustomer->id : $request->input('customer_id');
 
->>>>>>> 543d5c07ed7cbed4772210303a69eb9cd92e575e
         // address_id of 0 or -1 means "create new address"
         if((int)$request->input('address_id') <= 0) {
             $validator = Validator::make($request->all(), [
@@ -2739,18 +2704,6 @@ class OrderController extends Controller
             }
             
             $address = Address::create([
-<<<<<<< HEAD
-                'name'      => $request->input('name'),
-                'email'     => $request->input('email'),
-                'phone'     => $request->input('mobile'),
-                'country'     => $request->input('country', 'AE'),
-                'area'        => $request->input('area'),
-                'state' => $request->input('state'),
-                'city' => $request->input('city'),
-                'address' => $request->input('address'),
-                'customer_id' => $request->input('customer_id'),
-                'is_default' => $request->input('is_default',0),
-=======
                 'name'        => $request->input('name'),
                 'email'       => $request->input('email'),
                 'phone'       => $request->input('mobile'),
@@ -2759,7 +2712,6 @@ class OrderController extends Controller
                 'address'     => $request->input('address'),
                 'customer_id' => $customerId,
                 'is_default'  => $request->input('is_default', 0),
->>>>>>> 543d5c07ed7cbed4772210303a69eb9cd92e575e
             ]);
 
             return response()->json([
