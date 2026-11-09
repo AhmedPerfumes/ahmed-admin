@@ -21,26 +21,24 @@ class CountryForm extends FormAbstract
         $this
             ->model(Country::class)
             ->setValidatorClass(CountryRequest::class)
-            ->add('name', TextField::class, NameFieldOption::make()->required()->toArray())
-            ->add('code', TextField::class, [
-                'label' => trans('plugins/location::country.code'),
+            ->add('name', TextField::class, [
+                'label' => __('Country'),
+                'required' => true,
                 'attr' => [
-                    'placeholder' => trans('plugins/location::country.code_placeholder'),
-                    'data-counter' => 10,
-                ],
-                'help_block' => [
-                    'text' => trans('plugins/location::country.code_helper'),
+                    'placeholder' => __('ex: United Arab Emirates or UAE'),
                 ],
             ])
-            ->add('nationality', TextField::class, [
-                'label' => trans('plugins/location::country.nationality'),
+            ->add('link', TextField::class, [
+                'label' => __('Website / Store Link'),
+                'required' => false,
                 'attr' => [
-                    'placeholder' => trans('plugins/location::country.nationality'),
-                    'data-counter' => 120,
+                    'placeholder' => 'https://ae.ahmedalmaghribi.com',
+                ],
+                'help_block' => [
+                    'text' => __('Enter the full store URL for this country.'),
                 ],
             ])
             ->add('order', NumberField::class, SortOrderFieldOption::make()->toArray())
-            ->add('is_default', OnOffField::class, IsDefaultFieldOption::make()->toArray())
             ->add('status', SelectField::class, StatusFieldOption::make()->toArray())
             ->setBreakFieldPoint('status');
     }

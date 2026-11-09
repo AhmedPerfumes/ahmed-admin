@@ -15,6 +15,7 @@ use Botble\Page\Models\Page;
 use Botble\Media\Models\MediaFile;
 use Illuminate\Support\Facades\DB;
 use Botble\Ecommerce\Models\ProductAttribute;
+use Botble\Location\Models\Country;
 
 class ProductCategoryController extends Controller
 {
@@ -92,9 +93,24 @@ class ProductCategoryController extends Controller
         $top_header=ProductAttribute::select('title','color')->get();
         $sale_section = Page::select('name', 'name_ar', 'content', 'content_ar', 'description', 'description_ar', 'image', 'mobile_image', 'link')->where('template', 'homepage')->where('status', 'published')->get();
         $shop_pop_up = Page::select('name', 'name_ar', 'content', 'content_ar', 'description', 'description_ar', 'image', 'mobile_image', 'link')->where('template', 'coming-soon')->where('status', 'published')->get();
+        $countries = Country::select('id', 'name', 'link', 'order')->where('status', 'published')->orderBy('order', 'asc')->get();
+
+        $responseData = [
+            'productCategories' => $productCategories,
+            'tax' => $tax,
+            'shipping_service_charges' => $shipping_service_charges,
+            'currency' => $currency,
+            'home_sliders' => $home_sliders,
+            'home_mobile_sliders' => $home_mobile_sliders,
+            'top_header' => $top_header,
+            'pop_up' => $pop_up,
+            'sale_section' => $sale_section,
+            'shop_pop_up' => $shop_pop_up,
+            'countries' => $countries,
+        ];
         
-        $response = response()->json(['productCategories' => $productCategories, 'tax' => $tax, 'shipping_service_charges' => $shipping_service_charges, 'currency' => $currency, 'home_sliders' => $home_sliders, 'home_mobile_sliders' => $home_mobile_sliders, 'top_header' => $top_header, 'pop_up' => $pop_up, 'sale_section' => $sale_section, 'shop_pop_up' => $shop_pop_up])->header('Cache-Control', 'public, max-age=86400, s-maxage=172800') // Cache 1 Day in the browser, 2 Days at Cloudflare
-        ->setEtag(md5(json_encode(['productCategories' => $productCategories, 'tax' => $tax, 'shipping_service_charges' => $shipping_service_charges, 'currency' => $currency, 'home_sliders' => $home_sliders, 'home_mobile_sliders' => $home_mobile_sliders,  'top_header' => $top_header, 'pop_up' => $pop_up, 'sale_section' => $sale_section, 'shop_pop_up' => $shop_pop_up])));
+        $response = response()->json($responseData)->header('Cache-Control', 'public, max-age=86400, s-maxage=172800') // Cache 1 Day in the browser, 2 Days at Cloudflare
+        ->setEtag(md5(json_encode($responseData)));
 
         if ($response->isNotModified(request())) {
             return $response;

@@ -13,9 +13,10 @@ class CountryRequest extends Request
     {
         return [
             'name' => ['required', 'string', 'max:250'],
+            'link' => ['nullable', 'string', 'max:255'],
             'code' => ['nullable', 'string', 'max:120'],
             'nationality' => ['nullable', 'string', 'max:120'],
-            'order' => ['required', 'integer', 'min:0', 'max:127'],
+            'order' => ['nullable', 'integer', 'min:0', 'max:10000'],
             'status' => [Rule::in(BaseStatusEnum::values())],
             'is_default' => [new OnOffRule()],
         ];

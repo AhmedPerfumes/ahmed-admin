@@ -2347,7 +2347,21 @@ class ProductController extends Controller
         }
         foreach ($thresholds as $threshold) {
             $giftData = [];
-            $gifts = DB::table('foc_products')->where('foc_rule_id', $threshold->id)->join('ec_products', 'ec_products.id', '=', 'foc_products.product_id')->select('foc_products.product_id', 'ec_products.name', 'ec_products.price', 'ec_products.images')->get();
+            $gifts = DB::table('foc_products')
+                ->where('foc_rule_id', $threshold->id)
+                ->join('ec_products', 'ec_products.id', '=', 'foc_products.product_id')
+                ->select(
+                    'foc_products.product_id',
+                    'ec_products.name',
+                    'ec_products.name_ar',
+                    'ec_products.price',
+                    'ec_products.images',
+                    'ec_products.quantity as product_qty',
+                    'ec_products.stock_status',
+                    'ec_products.with_storehouse_management',
+                    'ec_products.allow_checkout_when_out_of_stock'
+                )
+                ->get();
             foreach ($gifts as $gift) {
                 $decodedOnce = is_string($gift->images) ? json_decode($gift->images, true) : $gift->images;
 
@@ -2360,10 +2374,14 @@ class ProductController extends Controller
                 }
 
                 $firstImage = $images[0] ?? null;
+
+                $productQty = (int) ($gift->product_qty ?? 0);
+                $isOutOfStock = $productQty <= 0;
                 
                 $giftData[] = [
                     'product_id' => $gift->product_id,
                     'product_name' => $gift->name,
+                    'product_name_ar' => $gift->name_ar ?? null,
                     'price' => 0,
                     'image' => $firstImage,
                     'is_gift' => true,
@@ -2371,6 +2389,11 @@ class ProductController extends Controller
                     'coupon' => [],
                     'campaign' => strtolower(str_replace(' ', '_', $threshold->name)).'_'.now()->year.'_campaign',
                     'type' => 'foc',
+                    'product_qty' => $productQty,
+                    'stock_status' => $productQty > 0 ? 'in_stock' : 'out_of_stock',
+                    'with_storehouse_management' => (bool) ($gift->with_storehouse_management ?? false),
+                    'allow_checkout_when_out_of_stock' => (bool) ($gift->allow_checkout_when_out_of_stock ?? false),
+                    'is_out_of_stock' => (bool) $isOutOfStock,
                 ];
             }
             $threshold->gifts = $giftData;

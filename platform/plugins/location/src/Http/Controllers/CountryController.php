@@ -18,7 +18,6 @@ class CountryController extends BaseController
     protected function breadcrumb(): Breadcrumb
     {
         return parent::breadcrumb()
-            ->add(trans('plugins/location::location.name'))
             ->add(trans('plugins/location::country.name'), route('country.index'));
     }
 

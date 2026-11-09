@@ -2761,33 +2761,7 @@ class OrderController extends Controller
             'addresses' => $address
         ]);
     }
-     public function customerAddressDelete(Request $request)
-    {
-        $validator = Validator::make($request->all(), [
-            'address_id'  => 'required|integer',
-            'customer_id' => 'required|integer',
-        ]);
 
-        if ($validator->fails()) {
-            return response()->json($validator->errors(), 422);
-        }
-
-        $address = Address::where('id', $request->input('address_id'))
-            ->where('customer_id', $request->input('customer_id'))
-            ->first();
-
-        if (!$address) {
-            return response()->json(['message' => 'Address not found or does not belong to this customer'], 404);
-        }
-
-        $wasDefault = $address->is_default === 1;
-        $address->delete();
-
-        return response()->json([
-            'message'    => 'Address deleted successfully',
-            'was_default' => $wasDefault,
-        ]);
-    }
 
     public function customerAddressDelete(Request $request)
     {

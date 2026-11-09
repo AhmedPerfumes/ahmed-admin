@@ -13,6 +13,7 @@ use Botble\Ecommerce\Http\Controllers\PrebookingApiController;
 use App\Http\Controllers\Api\TabbyCronController;
 use App\Http\Controllers\SmsaController;
 use App\Http\Controllers\Api\AiRecommendation;
+use App\Http\Controllers\Api\CountryApiController;
 
 /*
 |--------------------------------------------------------------------------
@@ -61,6 +62,9 @@ Route::middleware(['customLogs', 'restrict.domains'])->group(function () {
     Route::post('/submitReview', [AuthController::class, 'submitReview']);
 
 
+
+    // Store Countries Routes (Public endpoint for multi-site country switcher)
+    Route::withoutMiddleware(['restrict.domains', 'customLogs'])->get('/countries', [CountryApiController::class, 'getCountries']);
 
     // Product Category Routes
     Route::withoutMiddleware('customLogs')->post('/productCategories', [ProductCategoryController::class, 'getProductCategories']);

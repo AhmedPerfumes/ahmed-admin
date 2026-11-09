@@ -27,10 +27,13 @@ class CountryTable extends TableAbstract
             ->model(Country::class)
             ->addColumns([
                 IdColumn::make(),
-                NameColumn::make()->route('country.edit'),
-                Column::make('nationality')
-                    ->title(trans('plugins/location::country.nationality'))
+                NameColumn::make()->route('country.edit')->title(__('Country')),
+                Column::make('link')
+                    ->title(__('Website / Store Link'))
                     ->alignStart(),
+                Column::make('order')
+                    ->title(__('Sort Order'))
+                    ->alignCenter(),
                 CreatedAtColumn::make(),
                 StatusColumn::make(),
             ])
@@ -41,9 +44,6 @@ class CountryTable extends TableAbstract
             ])
             ->addBulkAction(DeleteBulkAction::make()->permission('country.destroy'))
             ->addBulkChanges([
-                TextBulkChange::make()
-                    ->name('nationality')
-                    ->title(trans('plugins/location::country.nationality')),
                 NameBulkChange::make(),
                 StatusBulkChange::make(),
                 CreatedAtBulkChange::make(),
@@ -53,7 +53,8 @@ class CountryTable extends TableAbstract
                     ->select([
                         'id',
                         'name',
-                        'nationality',
+                        'link',
+                        'order',
                         'created_at',
                         'status',
                     ]);
