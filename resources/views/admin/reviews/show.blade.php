@@ -109,6 +109,15 @@
                     <form action="{{ route('product-reviews.approve', $review->id) }}" method="POST">
                         @csrf
 
+                        <div class="mb-3">
+                            <label for="country" class="form-label"><strong>Country:</strong></label>
+                            <select name="country" id="country" class="form-select">
+                                @foreach (\App\Services\SmartViewCouponService::countryOptions() as $code => $label)
+                                    <option value="{{ $code }}">{{ $label }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+
                         {{-- Dropdown for selecting coupon --}}
                         <div class="mb-3">
                             <label for="couponId" class="form-label"><strong>Select Coupon:</strong></label>

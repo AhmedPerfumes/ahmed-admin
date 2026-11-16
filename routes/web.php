@@ -74,6 +74,28 @@ if (is_in_admin(true)) {
         ]);
     });
 
+    // Bulk coupon registration (SmartView, per country/company)
+    Route::group([
+        'prefix' => 'admin/coupon-registration',
+        'as' => 'coupon-registration.',
+        'middleware' => ['web', 'auth'],
+    ], function () {
+        Route::get('/', ['as' => 'index', 'uses' => '\App\Http\Controllers\CouponRegistrationController@index']);
+        Route::get('/sample', ['as' => 'sample', 'uses' => '\App\Http\Controllers\CouponRegistrationController@sample']);
+        Route::post('/parse', ['as' => 'parse', 'uses' => '\App\Http\Controllers\CouponRegistrationController@parse']);
+        Route::post('/register', ['as' => 'register', 'uses' => '\App\Http\Controllers\CouponRegistrationController@register']);
+    });
+
+    dashboard_menu()->registerItem([
+        'id' => 'cms-plugins-coupon-registration',
+        'priority' => 7,
+        'parent_id' => 'cms-plugins-ecommerce',
+        'name' => 'Bulk Coupon Registration',
+        'icon' => 'ti ti-ticket',
+        'url' => route('coupon-registration.index'),
+        'permissions' => ['product-reviews.index'],
+    ]);
+
     dashboard_menu()->registerItem([
         'id' => 'cms-plugins-product-reviews',
         'priority' => 5,

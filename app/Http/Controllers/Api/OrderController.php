@@ -1029,7 +1029,18 @@ class OrderController extends Controller
                     }
 
                     if((isset($product['is_coupon']) && $product['is_coupon'] == true)) {
-                        $exisProduct->is_coupon = 1;
+                        // Coupons are not valid on Gift Sets (category id 4). Checked on the server, not trusted from the browser.
+                        $isGiftSetProduct = DB::table('ec_product_category_product')
+                            ->where('product_id', $product['product_id'])
+                            ->where('category_id', 4)
+                            ->exists();
+
+                        if ($isGiftSetProduct) {
+                            // CouponPricing reads these from the request item, so they must be removed too.
+                            unset($product['is_coupon'], $product['value'], $product['coupon_type']);
+                        } else {
+                            $exisProduct->is_coupon = 1;
+                        }
                     }
 
                     array_push($prod, $exisProduct);

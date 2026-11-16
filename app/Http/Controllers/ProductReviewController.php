@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\ProductReview;
 use App\Tables\ProductReviewTable;
+use App\Services\SmartViewCouponService;
 use Botble\Base\Http\Responses\BaseHttpResponse;
 use PHPMailer\PHPMailer\PHPMailer;
 use PHPMailer\PHPMailer\Exception;
@@ -35,35 +36,21 @@ class ProductReviewController extends Controller
 
         if ($productReview->customer_phone && $selectedCouponId) {
             try {
-                $apiUrl = env('SMART_VIEW_COUPON_API_URL') . 'Coupon/Register';
+                $country = $request->input('country', 'UAE');
+                $result = app(SmartViewCouponService::class)->register(
+                    $country,
+                    $selectedCouponId,
+                    $productReview->customer_name,
+                    $productReview->customer_email,
+                    (string) $productReview->customer_phone
+                );
+                $couponSuccess = $result['success'];
 
-                $postData = [
-                    'couponId'     => $selectedCouponId,
-                    'customerName' => $productReview->customer_name,
-                    'mobileNo'     => $productReview->customer_phone,
-                    'email'     => $productReview->customer_email,
-                ];
-                $ch = curl_init($apiUrl);
-                curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-                curl_setopt($ch, CURLOPT_POST, true);
-                curl_setopt($ch, CURLOPT_POSTFIELDS, json_encode($postData));
-                curl_setopt($ch, CURLOPT_HTTPHEADER, [
-                    'Content-Type: application/json',
-                ]);
-                $apiResponse = curl_exec($ch);
-                Log::info("Api Response". $apiResponse);
-                
-                if (!curl_errno($ch)) {
-                    $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-                    if ($httpCode >= 200 && $httpCode < 300) {
-                        $couponSuccess = true;
-                        Log::info("Coupon registered for review ID {$productReview->id}");
-                    }
+                if ($couponSuccess) {
+                    Log::info("Coupon registered for review ID {$productReview->id} ({$country})");
                 } else {
-                    Log::error("Coupon API Error: " . curl_error($ch));
+                    Log::error("Coupon registration failed for review ID {$productReview->id}: {$result['message']}");
                 }
-                curl_close($ch);
-                
             } catch (\Exception $e) {
                 Log::error("Coupon Integration Failed: " . $e->getMessage());
             }
