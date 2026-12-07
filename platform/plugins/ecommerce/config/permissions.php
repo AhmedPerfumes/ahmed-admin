@@ -62,6 +62,37 @@ return [
         'parent_flag' => 'product-fragrance-notes.index',
     ],
 
+    [
+        'name' => 'Product Reviews',
+        'flag' => 'product-reviews.index',
+        'parent_flag' => 'plugins.ecommerce',
+    ],
+    [
+        'name' => 'Create',
+        'flag' => 'product-reviews.create',
+        'parent_flag' => 'product-reviews.index',
+    ],
+    [
+        'name' => 'Edit',
+        'flag' => 'product-reviews.edit',
+        'parent_flag' => 'product-reviews.index',
+    ],
+    [
+        'name' => 'Delete',
+        'flag' => 'product-reviews.destroy',
+        'parent_flag' => 'product-reviews.index',
+    ],
+    [
+        'name' => 'Approve / Unpublish',
+        'flag' => 'product-reviews.approve',
+        'parent_flag' => 'product-reviews.index',
+    ],
+    [
+        'name' => 'Send Coupon',
+        'flag' => 'product-reviews.send-coupon',
+        'parent_flag' => 'product-reviews.index',
+    ],
+
     /**
      * Product Prices
      */

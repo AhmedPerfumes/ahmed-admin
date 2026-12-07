@@ -32,6 +32,11 @@ Route::middleware(['customLogs', 'restrict.domains'])->group(function () {
 
     Route::post('/sendOTP', [AuthController::class, 'sendOTP']);
 
+    // WhatsApp-first OTP Channel Routes (preserves legacy /signup, /sendOTP, /verifyOTP untouched)
+    Route::post('/otp/signup', [AuthController::class, 'signupOtpChannel']);
+    Route::post('/otp/send', [AuthController::class, 'sendOtpChannel']);
+    Route::post('/otp/verify', [AuthController::class, 'verifyOtpChannel']);
+
     Route::post('/signin', [AuthController::class, 'signin']);
 
     Route::post('/refresh', [AuthController::class, 'refresh']);
@@ -111,6 +116,7 @@ Route::get('/search-suggestions', [ProductController::class, 'getSearchSuggestio
 
     // Address to get all reviews for a specific product
     Route::get('/products/{product}/reviews', [ApiProductReviewController::class, 'index']);
+    Route::withoutMiddleware(['customLogs', 'restrict.domains'])->get('/external/product-reviews', [ApiProductReviewController::class, 'getProductReviewsByIdentifiers']);
     // Address to submit a new review
     Route::post('/reviews', [ApiProductReviewController::class, 'store']);
     Route::post('/checkOrderReviews', [ApiProductReviewController::class, 'checkOrderReviews']);

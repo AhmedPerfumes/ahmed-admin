@@ -74,6 +74,17 @@
                                 </div>
                             </div>
 
+                            <div class="mb-3">
+                                <div class="form-check form-switch">
+                                    <input type="checkbox" name="show_timer" id="show_timer" class="form-check-input" value="1" 
+                                        {{ old('show_timer', isset($promotion) ? $promotion->show_timer : false) ? 'checked' : '' }}>
+                                    <label class="form-check-label fw-semibold" for="show_timer">
+                                        Show Timer
+                                    </label>
+                                </div>
+                                <small class="text-muted d-block mt-1">If enabled, a countdown timer until the end date/time will be displayed on product cards and product details.</small>
+                            </div>
+
                             <!-- BOGO Fields -->
                             <!-- <div id="bogo_fields" style="display: {{ isset($promotion) && $promotion->type === 'bogo' ? 'block' : 'none' }};">
                                 <div class="mb-3">

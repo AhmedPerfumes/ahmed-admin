@@ -35,7 +35,7 @@ Route::delete('/promotions/bulk-delete', [PromotionController::class, 'bulkDelet
 Route::delete('promotions/{promotion}', [PromotionController::class, 'destroy'])->name('promotions.destroy');
 
 // Creates all the necessary admin pages for managing reviews under a single address
-Route::resource('/admin/product-reviews', ProductReviewController::class);
+// Route::resource('/admin/product-reviews', ProductReviewController::class);
 Route::get('products/get-for-tag-input', [
     'as' => 'products.get-for-tag-input',
     'uses' => '\Botble\Ecommerce\Http\Controllers\ProductController@getForTagInput', // Assumes your admin controller is named ProductController
@@ -52,30 +52,35 @@ if (is_in_admin(true)) {
         'middleware' => ['web', 'auth'],
     ], function () {
         // ... (Your 'index', 'show', and 'destroy' routes are here) ...
-        Route::get('/', [
+        Route::match(['GET', 'POST'], '/', [
             'as' => 'index',
             'uses' => '\App\Http\Controllers\ProductReviewController@index',
+            'permission' => 'product-reviews.index',
         ]);
 
         Route::get('/{product_review}', [
             'as' => 'show',
             'uses' => '\App\Http\Controllers\ProductReviewController@show',
+            'permission' => 'product-reviews.index',
         ]);
 
         // v-- ADD THIS NEW ROUTE FOR THE APPROVE ACTION --v
         Route::post('/{product_review}/approve', [
             'as' => 'approve',
             'uses' => '\App\Http\Controllers\ProductReviewController@approve',
+            'permission' => ['product-reviews.approve', 'product-reviews.edit'],
         ]);
 
         Route::post('/{product_review}/send-coupon', [
             'as' => 'send-coupon',
             'uses' => '\App\Http\Controllers\ProductReviewController@sendCoupon',
+            'permission' => ['product-reviews.send-coupon', 'product-reviews.edit'],
         ]);
 
         Route::delete('/{product_review}', [
             'as' => 'destroy',
             'uses' => '\App\Http\Controllers\ProductReviewController@destroy',
+            'permission' => 'product-reviews.destroy',
         ]);
     });
 

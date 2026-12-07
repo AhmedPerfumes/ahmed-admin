@@ -107,29 +107,38 @@
                     </div>
                 @endif
 
-                @if ($review->status == \Botble\Base\Enums\BaseStatusEnum::PENDING || $review->status == 'pending')
-                    <p class="text-muted mb-3">This review is currently <strong>pending approval</strong> and is hidden from the product page.</p>
-                    <form action="{{ route('product-reviews.approve', $review->id) }}" method="POST">
-                        @csrf
-                        <input type="hidden" name="action" value="publish">
-                        <button type="submit" class="btn btn-success w-100">
-                            <i class="ti ti-check"></i> Approve & Publish Review
-                        </button>
-                    </form>
+                @if (Auth::user()->hasAnyPermission(['product-reviews.approve', 'product-reviews.edit']))
+                    @if ($review->status == \Botble\Base\Enums\BaseStatusEnum::PENDING || $review->status == 'pending')
+                        <p class="text-muted mb-3">This review is currently <strong>pending approval</strong> and is hidden from the product page.</p>
+                        <form action="{{ route('product-reviews.approve', $review->id) }}" method="POST">
+                            @csrf
+                            <input type="hidden" name="action" value="publish">
+                            <button type="submit" class="btn btn-success w-100">
+                                <i class="ti ti-check"></i> Approve & Publish Review
+                            </button>
+                        </form>
+                    @else
+                        <p class="text-success mb-3"><i class="ti ti-circle-check"></i> This review is <strong>published</strong> and visible to customers.</p>
+                        <form action="{{ route('product-reviews.approve', $review->id) }}" method="POST">
+                            @csrf
+                            <input type="hidden" name="action" value="unpublish">
+                            <button type="submit" class="btn btn-outline-warning w-100">
+                                <i class="ti ti-eye-off"></i> Unpublish Review
+                            </button>
+                        </form>
+                    @endif
                 @else
-                    <p class="text-success mb-3"><i class="ti ti-circle-check"></i> This review is <strong>published</strong> and visible to customers.</p>
-                    <form action="{{ route('product-reviews.approve', $review->id) }}" method="POST">
-                        @csrf
-                        <input type="hidden" name="action" value="unpublish">
-                        <button type="submit" class="btn btn-outline-warning w-100">
-                            <i class="ti ti-eye-off"></i> Unpublish Review
-                        </button>
-                    </form>
+                    @if ($review->status == \Botble\Base\Enums\BaseStatusEnum::PENDING || $review->status == 'pending')
+                        <p class="text-muted mb-0">This review is currently <strong>pending approval</strong>.</p>
+                    @else
+                        <p class="text-success mb-0"><i class="ti ti-circle-check"></i> This review is <strong>published</strong>.</p>
+                    @endif
                 @endif
             </x-core::card.body>
         </x-core::card>
 
         {{-- Action Card for Coupon Reward Trigger --}}
+        @if (Auth::user()->hasAnyPermission(['product-reviews.send-coupon', 'product-reviews.edit']))
         <x-core::card class="mt-3">
             <x-core::card.header>
                 <x-core::card.title>
@@ -170,6 +179,7 @@
                 </form>
             </x-core::card.body>
         </x-core::card>
+        @endif
     </div>
 </div>
 @stop

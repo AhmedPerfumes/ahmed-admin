@@ -9,20 +9,16 @@ use Illuminate\Support\Facades\Validator;
 use Botble\Ecommerce\Models\Customer;
 use Botble\Ecommerce\Models\MobileVerification;
 use Illuminate\Support\Facades\Auth;
-// use Botble\Ecommerce\Models\Discount as DiscountModel;
 use Botble\Ecommerce\Models\OrderAddress;
 use Botble\Ecommerce\Models\Review;
-use App\Services\JwtService;
 use Botble\Ecommerce\Models\Address;
+use PHPMailer\PHPMailer\PHPMailer;
+use PHPMailer\PHPMailer\Exception;
+use App\Services\JwtService;
+use App\Services\OtpChannelService;
 
 class AuthController extends Controller
 {
-    /**
-     * Register a new customer
-     *
-     * @param  \Illuminate\Http\Request  $request
-     * @return \Illuminate\Http\JsonResponse
-     */
     public function signup(Request $request) {
 
         // $validator = Validator::make($request->all(), [
@@ -62,14 +58,29 @@ class AuthController extends Controller
         $p = "E89_6C3";
         $password = $passw.$pass.$p;
 
-        curl_setopt($ch, CURLOPT_URL, "https://myinboxmedia.ae/api/mim/SendSMS?userid=MIM2300278&pwd=".$password."&mobile=971".ltrim($request->mobile, $request->mobile[0])."&sender=Ahmedper&msg=".$otp."".urlencode(' is your OTP for Registration')."&msgtype=16");
+        $message = $otp . " is your OTP for Registration\n" .
+           $otp . " هو رمز التحقق الخاص بك لإتمام التسجيل";
+
+        $url = "https://myinboxmedia.ae/api/mim/SendSMS?userid=MIM2300278&pwd=" . $password .
+            "&mobile=971" . ltrim($request->mobile, $request->mobile[0]) .
+            "&sender=Ahmedper&msg=" . urlencode($message) .
+            "&msgtype=16";
+
+        curl_setopt($ch, CURLOPT_URL, $url);
         curl_setopt($ch, CURLOPT_RETURNTRANSFER, 1);
         curl_setopt($ch, CURLOPT_CUSTOMREQUEST, "GET");
 
         $result = curl_exec($ch);
         if (curl_errno($ch)) {
-            echo 'Error:' . curl_error($ch);die;
+            // echo 'Error:' . curl_error($ch);die;
+            \Log::info("Signup SMS API Error", [
+                'error' => curl_error($ch),
+            ]);die();
         }
+
+        $resp = json_decode($result, true);
+
+        \Log::info("Signup SMS API Response", ['response' => $resp]);
         curl_close ($ch);
 
         $curl = curl_init();
@@ -110,6 +121,16 @@ class AuthController extends Controller
 
         $response = curl_exec($curl);
 
+        if (curl_errno($curl)) {
+            // echo 'Error:' . curl_error($curl);
+            \Log::info("Signup What's App API Error", [
+                'error' => curl_error($curl),
+            ]);
+        }
+        $resp = json_decode($response, true);
+
+        \Log::info("Signup What's App API Response", ['response' => $resp]);
+
         curl_close($curl);
         // echo $response;
 
@@ -126,14 +147,7 @@ class AuthController extends Controller
         ]);
     }
 
-    /**
-     * Verify OTP
-     *
-     * @param  \Illuminate\Http\Request  $request
-     * @return \Illuminate\Http\JsonResponse
-     */
     public function verifyOTP(Request $request) {
-
         if($request->flag == 'checkout') {
             $validator = Validator::make($request->all(), [
                 'mobile'     => 'required|numeric',
@@ -161,7 +175,7 @@ class AuthController extends Controller
                     'name'      => 'Guest User',
                     'email'     => $request->email,
                     'phone'     => $request->mobile,
-                    'password'  => Hash::make($request->password ?: '123456')
+                    'password'  => Hash::make($request->password)
                 ]);
             }
 
@@ -175,6 +189,7 @@ class AuthController extends Controller
                 'session_id'    => $sessionData['session_id'],
                 'token_type'    => 'Bearer'
             ]);
+
         } else {
             $validator = Validator::make($request->all(), [
                 'mobile'     => 'required|numeric',
@@ -221,6 +236,7 @@ class AuthController extends Controller
             $mobile_verification->save();
 
             $validator = Validator::make($request->all(), [
+                // 'customer_id'      => 'required',
                 'name' => 'required',
                 'email' => 'required|email|unique:ec_customers,email,',
                 'mobile' => 'required|unique:ec_customers,phone,',
@@ -258,6 +274,7 @@ class AuthController extends Controller
             $apiResponse = curl_exec($ch);
 
             if (curl_errno($ch)) {
+                // echo 'Error:' . curl_error($ch);
                 \Log::info('Coupon Register API Error', [
                     'error' => curl_error($ch),
                 ]);
@@ -280,12 +297,6 @@ class AuthController extends Controller
         }
     }
 
-    /**
-     * Sign In
-     *
-     * @param  \Illuminate\Http\Request  $request
-     * @return \Illuminate\Http\JsonResponse
-     */
     public function signin(Request $request) {
 
         $validator = Validator::make($request->all(), [
@@ -305,17 +316,17 @@ class AuthController extends Controller
             ]);
         }
 
-        $address = Address::where('customer_id', $customer->id)->get();
+        // $address = Address::where('customer_id', $customer->id)->get();
 
-        if(!$address->isEmpty()) {
-            if ($address->count() == 1) {
-                $original = $address->first()->replicate(); // clone the model
-                $original->id = -1; // change ID
-                $address->push($original); // add to collection
-            }
+        // if(!$address->isEmpty()) {
+        //     if ($address->count() == 1) {
+        //         $original = $address->first()->replicate(); // clone the model
+        //         $original->id = -1; // change ID
+        //         $address->push($original); // add to collection
+        //     }
 
-            $customer->addresses = $address;
-        }
+        //     $customer->addresses = $address;
+        // }
 
         $sessionData = JwtService::createDeviceSession($customer, $request);
 
@@ -329,12 +340,6 @@ class AuthController extends Controller
         ]);
     }
 
-    /**
-     * Refresh JWT Access Token
-     *
-     * @param  \Illuminate\Http\Request  $request
-     * @return \Illuminate\Http\JsonResponse
-     */
     public function refresh(Request $request) {
         // Read refresh token from request payload, header, or cookie
         $refreshToken = $request->input('refresh_token') ?? $request->bearerToken() ?? $request->cookie('refresh_token');
@@ -356,12 +361,6 @@ class AuthController extends Controller
         ]);
     }
 
-    /**
-     * Sign Out (Revokes current device session & token)
-     *
-     * @param  \Illuminate\Http\Request  $request
-     * @return \Illuminate\Http\JsonResponse
-     */
     public function signout(Request $request) {
         $token = $request->bearerToken() ?? $request->query('token');
         if ($token) {
@@ -377,9 +376,6 @@ class AuthController extends Controller
         return response()->json(['message' => 'Logged Out Successfully']);
     }
 
-    /**
-     * List Active Device Sessions
-     */
     public function getSessions(Request $request) {
         $customer = Auth::user();
         if (!$customer) {
@@ -395,9 +391,6 @@ class AuthController extends Controller
         ]);
     }
 
-    /**
-     * Revoke Specific Device Session
-     */
     public function revokeSession(Request $request) {
         $customer = Auth::user();
         if (!$customer) {
@@ -417,9 +410,6 @@ class AuthController extends Controller
         ]);
     }
 
-    /**
-     * Revoke All Other Device Sessions
-     */
     public function revokeOtherSessions(Request $request) {
         $customer = Auth::user();
         if (!$customer) {
@@ -434,8 +424,6 @@ class AuthController extends Controller
             'message' => "All other device sessions ($revokedCount) revoked successfully",
         ]);
     }
-
-
 
     public function getCustomer(Request $request)
     {
@@ -458,16 +446,8 @@ class AuthController extends Controller
             return response()->json($validator->errors());
         }        
 
-        $raw_mobile = (string) $request->mobile;
-        $clean_mobile = $raw_mobile;
-        
-        if (substr($raw_mobile, 0, 1) === '0') {
-            $clean_mobile = substr($raw_mobile, 1);
-        }
-        
-        $final_mobile = "971" . $clean_mobile;
-
         $otp = rand(1111, 9999);
+
         $ch = curl_init();
 
         $passw = "11F2";
@@ -475,62 +455,62 @@ class AuthController extends Controller
         $p = "E89_6C3";
         $password = $passw.$pass.$p;
 
-        $sms_params = [
-            'userid' => 'MIM2300278',
-            'pwd'    => $password,
-            'mobile' => $final_mobile,
-            'sender' => 'Ahmedper',
-            'msg'    => $otp . ' is your OTP for Registration',
-            'msgtype'=> '16'
-        ];
-        $sms_url = "https://myinboxmedia.ae/api/mim/SendSMS?" . http_build_query($sms_params);
+        $message = $otp . " is your OTP for Registration\n" .
+           $otp . " هو رمز التحقق الخاص بك لإتمام التسجيل";
 
-        curl_setopt($ch, CURLOPT_URL, $sms_url);
+        $url = "https://myinboxmedia.ae/api/mim/SendSMS?userid=MIM2300278&pwd=" . $password .
+            "&mobile=971" . ltrim($request->mobile, $request->mobile[0]) .
+            "&sender=Ahmedper&msg=" . urlencode($message) .
+            "&msgtype=16";
+
+        curl_setopt($ch, CURLOPT_URL, $url);
         curl_setopt($ch, CURLOPT_RETURNTRANSFER, 1);
         curl_setopt($ch, CURLOPT_CUSTOMREQUEST, "GET");
 
         $result = curl_exec($ch);
-
         if (curl_errno($ch)) {
             // echo 'Error:' . curl_error($ch);die;
-            \Log::error("Signup SMS API Connection Error: " . curl_error($ch));
+            \Log::info("Signup SMS API Error", [
+                'error' => curl_error($ch),
+            ]);die();
         }
-        \Log::info("Signup SMS API Raw Response: " . $result);
+
+        $resp = json_decode($result, true);
+
+        \Log::info("Signup SMS API Response", ['response' => $resp]);
         curl_close ($ch);
 
         $curl = curl_init();
 
-        $wa_payload = [
-            "ProfileId" => "MIM2400074",
-            "APIKey" => "#JpXt4fbMCFj",
-            "MobileNumber" => (string)$final_mobile, // Send as string to be safe, or int if API strictly requires it
-            "templateName" => "websiteauthentication",
-            "Parameters" => [
-                (string)$otp 
-            ],
-            "HeaderType" => "Text",
-            "Text" => "",
-            "MediaUrl" => "",
-            "Latitude" => 0,
-            "Longitude" => 0,
-            "isTemplate" => "true",
-            "ButtonOrListJSON" => "",
-            "SubClientCode" => "",
-            "HeaderParameter" => "",
-            "CTAButtonURLParameter" => "",
-            "CTAButtonURLParameter2" => ""
-        ];
-
         curl_setopt_array($curl, array(
-            CURLOPT_URL => 'https://waba.myinboxmedia.in/api/sendwaba',
-            CURLOPT_RETURNTRANSFER => true,
-            CURLOPT_ENCODING => '',
-            CURLOPT_MAXREDIRS => 10,
-            CURLOPT_TIMEOUT => 0,
-            CURLOPT_FOLLOWLOCATION => true,
-            CURLOPT_HTTP_VERSION => CURL_HTTP_VERSION_1_1,
-            CURLOPT_CUSTOMREQUEST => 'POST',
-            CURLOPT_POSTFIELDS => json_encode($wa_payload),
+        CURLOPT_URL => 'https://waba.myinboxmedia.in/api/sendwaba',
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_ENCODING => '',
+        CURLOPT_MAXREDIRS => 10,
+        CURLOPT_TIMEOUT => 0,
+        CURLOPT_FOLLOWLOCATION => true,
+        CURLOPT_HTTP_VERSION => CURL_HTTP_VERSION_1_1,
+        CURLOPT_CUSTOMREQUEST => 'POST',
+        CURLOPT_POSTFIELDS =>'{
+            "ProfileId": "MIM2400074",
+            "APIKey": "#JpXt4fbMCFj",
+            "MobileNumber": 971'.ltrim($request->mobile, $request->mobile[0]).',
+            "templateName": "websiteauthentication",
+            "Parameters": [
+                '.$otp.'      
+            ],
+            "HeaderType": "Text",
+            "Text": "",
+            "MediaUrl": "",
+            "Latitude": 0,
+            "Longitude": 0,
+            "isTemplate": "true",
+            "ButtonOrListJSON": "",
+            "SubClientCode": "",
+            "HeaderParameter": "",
+            "CTAButtonURLParameter":"",
+            "CTAButtonURLParameter2" : ""
+        }',
             CURLOPT_HTTPHEADER => array(
                 'Content-Type: application/json'
             ),
@@ -538,14 +518,18 @@ class AuthController extends Controller
 
         $response = curl_exec($curl);
 
-        $http_status = curl_getinfo($curl, CURLINFO_HTTP_CODE);
         if (curl_errno($curl)) {
-            \Log::error("Signup WA API Connection Error: " . curl_error($curl));
+            // echo 'Error:' . curl_error($curl);
+            \Log::info("Signup What's App API Error", [
+                'error' => curl_error($curl),
+            ]);
         }
+        $resp = json_decode($response, true);
+
+        \Log::info("Signup What's App API Response", ['response' => $resp]);
 
         curl_close($curl);
         // echo $response;
-        \Log::info("Signup WA API Status: $http_status | Raw Response: " . $response);
 
         if($request->flag == 'fpassword') {
             $customer = Customer::select('id', 'name', 'email', 'phone')->where('phone', $request->mobile)->first();
@@ -579,6 +563,7 @@ class AuthController extends Controller
             'message'          => 'OTP Sent on Above Mobile Number'
         ]);
     }
+
     public function submitReview(Request $request)
     {
         
@@ -598,5 +583,290 @@ class AuthController extends Controller
         ]);
     }
 
+    public function sendBulkMail(Request $request)
+    {
+        try {
+            // ✅ Validate request
+            $request->validate([
+                'html_file' => 'required|file|mimes:html,txt',
+                'emails' => 'required|array',
+                'emails.*' => 'email'
+            ]);
+
+            // ✅ Read HTML file content
+            $htmlContent = file_get_contents($request->file('html_file')->getRealPath());
+
+            $emails = $request->emails;
+
+            $successCount = 0;
+            $failedEmails = [];
+
+            foreach ($emails as $email) {
+
+                try {
+                    $mail = new PHPMailer(true);
+
+                    // SMTP config
+                    $mail->SMTPDebug = 0;
+                    $mail->isSMTP();
+                    $mail->Host = env('MAIL_HOST');
+                    $mail->SMTPAuth = true;
+                    $mail->Username = env('MAIL_USERNAME');
+                    $mail->Password = env('MAIL_PASSWORD');
+                    $mail->SMTPSecure = env('MAIL_ENCRYPTION');
+                    $mail->Port = env('MAIL_PORT');
+
+                    // Sender & receiver
+                    $mail->setFrom(env('MAIL_FROM_ADDRESS'), env('MAIL_FROM_NAME'));
+                    $mail->addAddress($email);
+
+                    // Optional CC
+                    $mail->addCC(env('MAIL_FROM_ADDRESS'));
+
+                    // Email content
+                    $mail->isHTML(true);
+                    $mail->Subject = 'Ahmed Perfumes - New Launch';
+                    $mail->Body = $htmlContent;
+
+                    $mail->send();
+                    $successCount++;
+
+                } catch (\Exception $e) {
+                    $failedEmails[] = [
+                        'email' => $email,
+                        'error' => $e->getMessage()
+                    ];
+                }
+            }
+
+            return response()->json([
+                'status' => true,
+                'message' => 'Bulk email process completed',
+                'sent' => $successCount,
+                'failed' => $failedEmails
+            ]);
+
+        } catch (\Exception $e) {
+            return response()->json([
+                'status' => false,
+                'message' => $e->getMessage()
+            ], 500);
+        }
+    }
+
+    
+    /**
+     * WhatsApp-first Signup OTP endpoint (/api/otp/signup)
+     */
+    public function signupOtpChannel(Request $request, OtpChannelService $otpService)
+    {
+        $validator = Validator::make($request->all(), [
+            'mobile'  => 'required|numeric',
+            'channel' => 'nullable|string|in:whatsapp,sms,both',
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json($validator->errors());
+        }
+
+        $customer = Customer::where('email', $request->email)
+            ->orWhere('phone', $request->mobile)
+            ->first();
+
+        if ($customer) {
+            return response()->json([
+                'message' => 'Duplicate Email Id Or Mobile Number',
+            ]);
+        }
+
+        $result = $otpService->sendAndStoreOtp(
+            (string) $request->mobile,
+            (string) $request->input('channel', 'whatsapp'),
+            'signup'
+        );
+
+        return response()->json([
+            'message' => $result['message'],
+            'channel' => $result['channel'] ?? 'whatsapp',
+        ]);
+    }
+
+    /**
+     * WhatsApp-first Send / Resend OTP endpoint (/api/otp/send)
+     */
+    public function sendOtpChannel(Request $request, OtpChannelService $otpService)
+    {
+        $validator = Validator::make($request->all(), [
+            'mobile'  => 'required|numeric',
+            'channel' => 'nullable|string|in:whatsapp,sms,both',
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json($validator->errors());
+        }
+
+        $result = $otpService->sendAndStoreOtp(
+            (string) $request->mobile,
+            (string) $request->input('channel', 'whatsapp'),
+            $request->flag ? (string) $request->flag : null
+        );
+
+        if (!$result['ok']) {
+            return response()->json([
+                'message' => $result['message'],
+            ]);
+        }
+
+        return response()->json([
+            'message' => $result['message'],
+            'channel' => $result['channel'],
+        ]);
+    }
+
+    /**
+     * Verify OTP endpoint for WhatsApp-first flows (/api/otp/verify)
+     */
+    public function verifyOtpChannel(Request $request, OtpChannelService $otpService)
+    {
+        $validator = Validator::make($request->all(), [
+            'mobile' => 'required|numeric',
+            'otp'    => 'required|numeric',
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json($validator->errors());
+        }
+
+        $flag = $request->flag ? (string) $request->flag : null;
+        $verified = $otpService->verifyAndConsumeOtp(
+            (string) $request->mobile,
+            (string) $request->otp,
+            $flag
+        );
+
+        if (!$verified['ok']) {
+            return response()->json([
+                'message' => $verified['message'],
+            ]);
+        }
+
+        if ($flag === 'checkout') {
+            $customer = Customer::where(function ($q) use ($request) {
+                if ($request->filled('email')) {
+                    $q->where('email', $request->email)->orWhere('phone', $request->mobile);
+                } else {
+                    $q->where('phone', $request->mobile);
+                }
+            })->first();
+
+            if (!$customer) {
+                $customer = Customer::create([
+                    'name'     => 'Guest User',
+                    'email'    => $request->email,
+                    'phone'    => $request->mobile,
+                    'password' => Hash::make($request->password ?: '123456'),
+                ]);
+            }
+
+            $sessionData = JwtService::createDeviceSession($customer, $request);
+
+            return response()->json([
+                'message'       => 'OTP Verified Successfully',
+                'data'          => $customer,
+                'access_token'  => $sessionData['access_token'],
+                'refresh_token' => $sessionData['refresh_token'],
+                'session_id'    => $sessionData['session_id'],
+                'token_type'    => 'Bearer',
+            ]);
+        }
+
+        if ($flag === 'fpassword') {
+            $customer = $verified['customer'];
+            $sessionData = JwtService::createDeviceSession($customer, $request);
+
+            return response()->json([
+                'message'       => 'OTP Verified Successfully',
+                'data'          => $customer,
+                'access_token'  => $sessionData['access_token'],
+                'refresh_token' => $sessionData['refresh_token'],
+                'session_id'    => $sessionData['session_id'],
+                'token_type'    => 'Bearer',
+            ]);
+        }
+
+        // Signup / Standalone mobile verification
+        if (!$request->filled('email') && !$request->filled('password')) {
+            $customer = Customer::where('phone', $request->mobile)->first();
+            if (!$customer) {
+                $customer = Customer::create([
+                    'name'     => $request->input('name', 'Customer'),
+                    'email'    => $request->email,
+                    'phone'    => $request->mobile,
+                    'password' => Hash::make('123456'),
+                ]);
+            }
+
+            $sessionData = JwtService::createDeviceSession($customer, $request);
+
+            return response()->json([
+                'message'       => 'OTP Verified Successfully',
+                'data'          => $customer,
+                'access_token'  => $sessionData['access_token'],
+                'refresh_token' => $sessionData['refresh_token'],
+                'session_id'    => $sessionData['session_id'],
+                'token_type'    => 'Bearer',
+            ]);
+        }
+
+        $regValidator = Validator::make($request->all(), [
+            'name'     => 'required',
+            'email'    => 'required|email|unique:ec_customers,email,',
+            'mobile'   => 'required|unique:ec_customers,phone,',
+            'password' => 'required',
+        ]);
+
+        if ($regValidator->fails()) {
+            return response()->json($regValidator->errors());
+        }
+
+        $customer = Customer::create([
+            'name'     => $request->name,
+            'email'    => $request->email,
+            'phone'    => $request->mobile,
+            'password' => Hash::make($request->password),
+        ]);
+
+        $apiUrl = env('SMART_VIEW_COUPON_API_URL') . 'Coupon/Register';
+        $postData = [
+            'couponId'     => '3FDF342E-52C6-4D73-AD84-DA2605E15DF8',
+            'customerName' => $customer->name,
+            'email'        => $customer->email,
+            'mobileNo'     => $customer->phone,
+        ];
+
+        $ch = curl_init($apiUrl);
+        curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+        curl_setopt($ch, CURLOPT_POST, true);
+        curl_setopt($ch, CURLOPT_POSTFIELDS, json_encode($postData));
+        curl_setopt($ch, CURLOPT_HTTPHEADER, ['Content-Type: application/json']);
+        $apiResponse = curl_exec($ch);
+        if (curl_errno($ch)) {
+            \Log::info('Coupon Register API Error', ['error' => curl_error($ch)]);
+        }
+        curl_close($ch);
+        \Log::info('Coupon Register API Response', ['response' => json_decode($apiResponse, true)]);
+
+        $sessionData = JwtService::createDeviceSession($customer, $request);
+
+        return response()->json([
+            'message'       => 'Customer Registered Successfully',
+            'data'          => $customer,
+            'access_token'  => $sessionData['access_token'],
+            'refresh_token' => $sessionData['refresh_token'],
+            'session_id'    => $sessionData['session_id'],
+            'token_type'    => 'Bearer',
+        ]);
+    }
+    
 
 }

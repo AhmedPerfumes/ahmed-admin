@@ -118,6 +118,64 @@ class ProductReviewController extends Controller
     }
 
     /**
+     * Get published reviews for external consumers (e.g. KSA store)
+     * Resolves product by barcode, sku, name, or id.
+     * Sanitizes PII and tags country as 'AE'.
+     */
+    public function getProductReviewsByIdentifiers(Request $request)
+    {
+        $barcode = $request->query('barcode');
+        $sku = $request->query('sku');
+        $name = $request->query('name');
+        $id = $request->query('id');
+
+        $query = Product::query();
+
+        if ($barcode) {
+            $query->where('barcode', $barcode);
+        } elseif ($sku) {
+            $query->where('sku', $sku);
+        } elseif ($id) {
+            $query->where('id', $id);
+        } elseif ($name) {
+            $query->where('name', $name);
+        } else {
+            return response()->json([]);
+        }
+
+        $product = $query->first();
+
+        // Fallback to name search if barcode/sku didn't find a match
+        if (!$product && $name) {
+            $product = Product::where('name', $name)->orWhere('name', 'LIKE', '%' . $name . '%')->first();
+        }
+
+        if (!$product) {
+            return response()->json([]);
+        }
+
+        $reviews = ProductReview::where('product_id', $product->id)
+            ->where('status', BaseStatusEnum::PUBLISHED)
+            ->select(['id', 'customer_name', 'star', 'comment', 'images', 'created_at'])
+            ->orderBy('created_at', 'desc')
+            ->get()
+            ->map(function ($review) {
+                return [
+                    'id'            => 'uae_' . $review->id,
+                    'customer_name' => $review->customer_name ?: 'Verified Customer',
+                    'star'          => (float) $review->star,
+                    'comment'       => $review->comment,
+                    'country'       => 'AE',
+                    'created_at'    => $review->created_at ? $review->created_at->toISOString() : null,
+                    'images'        => $review->images ?? [],
+                    'source'        => 'UAE',
+                ];
+            });
+
+        return response()->json($reviews);
+    }
+
+    /**
      * Check which product IDs have already been reviewed for an order.
      */
     public function checkOrderReviews(Request $request)

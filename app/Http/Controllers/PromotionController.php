@@ -183,6 +183,7 @@ class PromotionController extends Controller
         'start_time' => 'nullable|date_format:H:i', // New optional field
         'end_date' => 'required|date|after_or_equal:start_date',
         'end_time' => 'nullable|date_format:H:i',   // New optional field
+        'show_timer' => 'nullable|boolean',
     ]);
 
     try {
@@ -204,6 +205,7 @@ class PromotionController extends Controller
             'description' => $request->description,
             'start_date' => $startDate,
             'end_date' => $endDate,
+            'show_timer' => $request->boolean('show_timer') ? 1 : 0,
         ]);
 
         // 4. Existing Switch Logic (No changes here)
@@ -270,6 +272,7 @@ class PromotionController extends Controller
         'start_time' => 'nullable|date_format:H:i', // New optional field
         'end_date' => 'required|date|after_or_equal:start_date',
         'end_time' => 'nullable|date_format:H:i',   // New optional field
+        'show_timer' => 'nullable|boolean',
     ]);
 
     try {
@@ -294,6 +297,7 @@ class PromotionController extends Controller
             'description' => $request->description,
             'start_date' => $startDate,
             'end_date' => $endDate,
+            'show_timer' => $request->boolean('show_timer') ? 1 : 0,
         ]);
 
         // 4. Existing Logic: Handle Rules (No changes here)

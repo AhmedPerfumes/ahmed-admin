@@ -28,9 +28,9 @@ return [
 
     'allowed_headers' => ['*'],
 
-    'exposed_headers' => [],
+    'exposed_headers' => ['X-Request-ID'],
 
-    'max_age' => 0,
+    'max_age' => 86400,
 
     // Required for the browser to send the HttpOnly refresh_token cookie
     'supports_credentials' => true,

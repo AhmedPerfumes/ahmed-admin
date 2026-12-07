@@ -24,8 +24,10 @@ class ProductReviewTable extends TableAbstract
                 ->icon('ti ti-eye')
                 ->color('info')
                 ->route('product-reviews.show')
-                ->label('View Details'),
+                ->label('View Details')
+                ->permission('product-reviews.index'),
             DeleteAction::make()->route('product-reviews.destroy')
+                ->permission('product-reviews.destroy')
                 ->confirmation(
                     'Move this review to the trash?',
                     'The review will be hidden but can be recovered from the database.',

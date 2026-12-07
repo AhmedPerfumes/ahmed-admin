@@ -19,12 +19,14 @@ class Promotion extends BaseModel
         'isDeleted',
         'start_date',
         'end_date',
+        'show_timer',
     ];
 
     protected $casts = [
         'start_date' => 'datetime',
         'end_date' => 'datetime',
         'type' => 'string',
+        'show_timer' => 'boolean',
     ];
 
     protected static function booted()

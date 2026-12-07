@@ -145,6 +145,7 @@ class ProductController extends Controller
                                         'final_price' => $individualRule->final_price,
                                         'start_date' => $individualDiscount->start_date->format('Y-m-d H:i:s'),
                                         'end_date' => $individualDiscount->end_date->format('Y-m-d H:i:s'),
+                                        'show_timer' => (bool) ($individualDiscount->show_timer ?? false),
                                     ];
                                 }
                             } else {
@@ -176,6 +177,7 @@ class ProductController extends Controller
                                             'final_price' => null,
                                             'start_date' => $groupDiscount->start_date->format('Y-m-d H:i:s'),
                                             'end_date' => $groupDiscount->end_date->format('Y-m-d H:i:s'),
+                                        'show_timer' => (bool) ($groupDiscount->show_timer ?? false),
                                         ];
                                     }
                                 }
@@ -207,6 +209,7 @@ class ProductController extends Controller
                                             'value' => intval($couponRule->percentage),
                                             'start_date' => $promotion->start_date->format('Y-m-d H:i:s'),
                                             'end_date' => $promotion->end_date->format('Y-m-d H:i:s'),
+                                        'show_timer' => (bool) ($promotion->show_timer ?? false),
                                         ];
                                     }
                                 }
@@ -301,6 +304,7 @@ class ProductController extends Controller
                                         'final_price' => $individualRule->final_price,
                                         'start_date' => $individualDiscount->start_date->format('Y-m-d H:i:s'),
                                         'end_date' => $individualDiscount->end_date->format('Y-m-d H:i:s'),
+                                        'show_timer' => (bool) ($individualDiscount->show_timer ?? false),
                                     ];
                                 }
                             } else {
@@ -332,6 +336,7 @@ class ProductController extends Controller
                                             'final_price' => null,
                                             'start_date' => $groupDiscount->start_date->format('Y-m-d H:i:s'),
                                             'end_date' => $groupDiscount->end_date->format('Y-m-d H:i:s'),
+                                        'show_timer' => (bool) ($groupDiscount->show_timer ?? false),
                                         ];
                                     }
                                 }
@@ -363,6 +368,7 @@ class ProductController extends Controller
                                             'value' => intval($couponRule->percentage),
                                             'start_date' => $promotion->start_date->format('Y-m-d H:i:s'),
                                             'end_date' => $promotion->end_date->format('Y-m-d H:i:s'),
+                                        'show_timer' => (bool) ($promotion->show_timer ?? false),
                                         ];
                                     }
                                 }
@@ -457,6 +463,7 @@ class ProductController extends Controller
                                         'final_price' => $individualRule->final_price,
                                         'start_date' => $individualDiscount->start_date->format('Y-m-d H:i:s'),
                                         'end_date' => $individualDiscount->end_date->format('Y-m-d H:i:s'),
+                                        'show_timer' => (bool) ($individualDiscount->show_timer ?? false),
                                     ];
                                 }
                             } else {
@@ -488,6 +495,7 @@ class ProductController extends Controller
                                             'final_price' => null,
                                             'start_date' => $groupDiscount->start_date->format('Y-m-d H:i:s'),
                                             'end_date' => $groupDiscount->end_date->format('Y-m-d H:i:s'),
+                                        'show_timer' => (bool) ($groupDiscount->show_timer ?? false),
                                         ];
                                     }
                                 }
@@ -519,6 +527,7 @@ class ProductController extends Controller
                                             'value' => intval($couponRule->percentage),
                                             'start_date' => $promotion->start_date->format('Y-m-d H:i:s'),
                                             'end_date' => $promotion->end_date->format('Y-m-d H:i:s'),
+                                        'show_timer' => (bool) ($promotion->show_timer ?? false),
                                         ];
                                     }
                                 }
@@ -614,6 +623,7 @@ class ProductController extends Controller
                                         'final_price' => $individualRule->final_price,
                                         'start_date' => $individualDiscount->start_date->format('Y-m-d H:i:s'),
                                         'end_date' => $individualDiscount->end_date->format('Y-m-d H:i:s'),
+                                        'show_timer' => (bool) ($individualDiscount->show_timer ?? false),
                                     ];
                                 }
                             } else {
@@ -645,6 +655,7 @@ class ProductController extends Controller
                                             'final_price' => null,
                                             'start_date' => $groupDiscount->start_date->format('Y-m-d H:i:s'),
                                             'end_date' => $groupDiscount->end_date->format('Y-m-d H:i:s'),
+                                        'show_timer' => (bool) ($groupDiscount->show_timer ?? false),
                                         ];
                                     }
                                 }
@@ -676,6 +687,7 @@ class ProductController extends Controller
                                             'value' => intval($couponRule->percentage),
                                             'start_date' => $promotion->start_date->format('Y-m-d H:i:s'),
                                             'end_date' => $promotion->end_date->format('Y-m-d H:i:s'),
+                                        'show_timer' => (bool) ($promotion->show_timer ?? false),
                                         ];
                                     }
                                 }
@@ -760,6 +772,7 @@ class ProductController extends Controller
                                         'final_price' => $individualRule->final_price,
                                         'start_date' => $individualDiscount->start_date->format('Y-m-d H:i:s'),
                                         'end_date' => $individualDiscount->end_date->format('Y-m-d H:i:s'),
+                                        'show_timer' => (bool) ($individualDiscount->show_timer ?? false),
                                     ];
                                 }
                             } else {
@@ -791,6 +804,7 @@ class ProductController extends Controller
                                             'final_price' => null,
                                             'start_date' => $groupDiscount->start_date->format('Y-m-d H:i:s'),
                                             'end_date' => $groupDiscount->end_date->format('Y-m-d H:i:s'),
+                                        'show_timer' => (bool) ($groupDiscount->show_timer ?? false),
                                         ];
                                     }
                                 }
@@ -833,6 +847,7 @@ class ProductController extends Controller
                                             'value' => intval($couponRule->percentage),
                                             'start_date' => $promotion->start_date->format('Y-m-d H:i:s'),
                                             'end_date' => $promotion->end_date->format('Y-m-d H:i:s'),
+                                        'show_timer' => (bool) ($promotion->show_timer ?? false),
                                         ];
                                     }
                                 }
@@ -929,6 +944,7 @@ class ProductController extends Controller
                                 'final_price' => $individualRule->final_price,
                                 'start_date' => $individualDiscount->start_date->format('Y-m-d H:i:s'),
                                 'end_date' => $individualDiscount->end_date->format('Y-m-d H:i:s'),
+                                        'show_timer' => (bool) ($individualDiscount->show_timer ?? false),
                             ];
                         }
                     } else {
@@ -960,6 +976,7 @@ class ProductController extends Controller
                                     'final_price' => null,
                                     'start_date' => $groupDiscount->start_date->format('Y-m-d H:i:s'),
                                     'end_date' => $groupDiscount->end_date->format('Y-m-d H:i:s'),
+                                        'show_timer' => (bool) ($groupDiscount->show_timer ?? false),
                                 ];
                             }
                         }
@@ -991,6 +1008,7 @@ class ProductController extends Controller
                                     'value' => intval($couponRule->percentage),
                                     'start_date' => $promotion->start_date->format('Y-m-d H:i:s'),
                                     'end_date' => $promotion->end_date->format('Y-m-d H:i:s'),
+                                        'show_timer' => (bool) ($promotion->show_timer ?? false),
                                 ];
                             }
                         }
@@ -1144,6 +1162,7 @@ class ProductController extends Controller
                 //                         'final_price' => $individualRule->final_price,
                 //                         'start_date' => $individualDiscount->start_date->format('Y-m-d H:i:s'),
                 //                         'end_date' => $individualDiscount->end_date->format('Y-m-d H:i:s'),
+                //                         'show_timer' => (bool) ($individualDiscount->show_timer ?? false),
                 //                     ];
                 //                 }
                 //             } else {
@@ -1175,6 +1194,7 @@ class ProductController extends Controller
                 //                             'final_price' => null,
                 //                             'start_date' => $groupDiscount->start_date->format('Y-m-d H:i:s'),
                 //                             'end_date' => $groupDiscount->end_date->format('Y-m-d H:i:s'),
+                //                             'show_timer' => (bool) ($groupDiscount->show_timer ?? false),
                 //                         ];
                 //                     }
                 //                 }
@@ -1206,6 +1226,7 @@ class ProductController extends Controller
                 //                             'value' => intval($couponRule->percentage),
                 //                             'start_date' => $promotion->start_date->format('Y-m-d H:i:s'),
                 //                             'end_date' => $promotion->end_date->format('Y-m-d H:i:s'),
+                //                             'show_timer' => (bool) ($promotion->show_timer ?? false),
                 //                         ];
                 //                     }
                 //                 }
@@ -1353,6 +1374,7 @@ class ProductController extends Controller
                             'final_price' => $individualRule->final_price,
                             'start_date' => $individualDiscount->start_date->format('Y-m-d H:i:s'),
                             'end_date' => $individualDiscount->end_date->format('Y-m-d H:i:s'),
+                                        'show_timer' => (bool) ($individualDiscount->show_timer ?? false),
                         ];
                     }
                 } else {
@@ -1384,6 +1406,7 @@ class ProductController extends Controller
                                 'final_price' => null,
                                 'start_date' => $groupDiscount->start_date->format('Y-m-d H:i:s'),
                                 'end_date' => $groupDiscount->end_date->format('Y-m-d H:i:s'),
+                                        'show_timer' => (bool) ($groupDiscount->show_timer ?? false),
                             ];
                         }
                     }
@@ -1415,6 +1438,7 @@ class ProductController extends Controller
                                 'value' => intval($couponRule->percentage),
                                 'start_date' => $promotion->start_date->format('Y-m-d H:i:s'),
                                 'end_date' => $promotion->end_date->format('Y-m-d H:i:s'),
+                                        'show_timer' => (bool) ($promotion->show_timer ?? false),
                             ];
                         }
                     }
@@ -1490,6 +1514,7 @@ class ProductController extends Controller
                                 'final_price' => $individualRule->final_price,
                                 'start_date' => $individualDiscount->start_date->format('Y-m-d H:i:s'),
                                 'end_date' => $individualDiscount->end_date->format('Y-m-d H:i:s'),
+                                        'show_timer' => (bool) ($individualDiscount->show_timer ?? false),
                             ];
                         }
                     } else {
@@ -1522,6 +1547,7 @@ class ProductController extends Controller
                                     'final_price' => null,
                                     'start_date' => $groupDiscount->start_date->format('Y-m-d H:i:s'),
                                     'end_date' => $groupDiscount->end_date->format('Y-m-d H:i:s'),
+                                        'show_timer' => (bool) ($groupDiscount->show_timer ?? false),
                                 ];
                             }
                         }
@@ -1553,6 +1579,7 @@ class ProductController extends Controller
                                     'value' => intval($couponRule->percentage),
                                     'start_date' => $promotion->start_date->format('Y-m-d H:i:s'),
                                     'end_date' => $promotion->end_date->format('Y-m-d H:i:s'),
+                                        'show_timer' => (bool) ($promotion->show_timer ?? false),
                                 ];
                             }
                         }
@@ -1715,6 +1742,7 @@ class ProductController extends Controller
                                     'final_price' => $iRule->final_price ? (float)$iRule->final_price : null,
                                     'start_date' => $itemDiscount->start_date->format('Y-m-d H:i:s'),
                                     'end_date' => $itemDiscount->end_date->format('Y-m-d H:i:s'),
+                                        'show_timer' => (bool) ($itemDiscount->show_timer ?? false),
                                 ];
                             }
                         } else {
@@ -1747,6 +1775,7 @@ class ProductController extends Controller
                                         'final_price' => $finalPrice,
                                         'start_date' => $groupDiscount->start_date->format('Y-m-d H:i:s'),
                                         'end_date' => $groupDiscount->end_date->format('Y-m-d H:i:s'),
+                                        'show_timer' => (bool) ($groupDiscount->show_timer ?? false),
                                     ];
                                 }
                             }
@@ -1872,6 +1901,7 @@ class ProductController extends Controller
                             'final_price' => $individualRule->final_price,
                             'start_date' => $individualDiscount->start_date->format('Y-m-d H:i:s'),
                             'end_date' => $individualDiscount->end_date->format('Y-m-d H:i:s'),
+                                        'show_timer' => (bool) ($individualDiscount->show_timer ?? false),
                         ];
                     }
                 } else {
@@ -1903,6 +1933,7 @@ class ProductController extends Controller
                                 'final_price' => null,
                                 'start_date' => $groupDiscount->start_date->format('Y-m-d H:i:s'),
                                 'end_date' => $groupDiscount->end_date->format('Y-m-d H:i:s'),
+                                        'show_timer' => (bool) ($groupDiscount->show_timer ?? false),
                             ];
                         }
                     }
@@ -1934,6 +1965,7 @@ class ProductController extends Controller
                                 'value' => intval($couponRule->percentage),
                                 'start_date' => $promotion->start_date->format('Y-m-d H:i:s'),
                                 'end_date' => $promotion->end_date->format('Y-m-d H:i:s'),
+                                        'show_timer' => (bool) ($promotion->show_timer ?? false),
                             ];
                         }
                     }
@@ -2038,6 +2070,7 @@ class ProductController extends Controller
                             'final_price' => $individualRule->final_price,
                             'start_date' => $individualDiscount->start_date->format('Y-m-d H:i:s'),
                             'end_date' => $individualDiscount->end_date->format('Y-m-d H:i:s'),
+                                        'show_timer' => (bool) ($individualDiscount->show_timer ?? false),
                         ];
                     }
                 } else {
@@ -2069,6 +2102,7 @@ class ProductController extends Controller
                                 'final_price' => null,
                                 'start_date' => $groupDiscount->start_date->format('Y-m-d H:i:s'),
                                 'end_date' => $groupDiscount->end_date->format('Y-m-d H:i:s'),
+                                        'show_timer' => (bool) ($groupDiscount->show_timer ?? false),
                             ];
                         }
                     }
@@ -2100,6 +2134,7 @@ class ProductController extends Controller
                                 'value' => intval($couponRule->percentage),
                                 'start_date' => $promotion->start_date->format('Y-m-d H:i:s'),
                                 'end_date' => $promotion->end_date->format('Y-m-d H:i:s'),
+                                        'show_timer' => (bool) ($promotion->show_timer ?? false),
                             ];
                         }
                     }
@@ -2200,6 +2235,7 @@ class ProductController extends Controller
                             'final_price' => $individualRule->final_price,
                             'start_date' => $individualDiscount->start_date->format('Y-m-d H:i:s'),
                             'end_date' => $individualDiscount->end_date->format('Y-m-d H:i:s'),
+                                        'show_timer' => (bool) ($individualDiscount->show_timer ?? false),
                         ];
                     }
                 } else {
@@ -2231,6 +2267,7 @@ class ProductController extends Controller
                                 'final_price' => null,
                                 'start_date' => $groupDiscount->start_date->format('Y-m-d H:i:s'),
                                 'end_date' => $groupDiscount->end_date->format('Y-m-d H:i:s'),
+                                        'show_timer' => (bool) ($groupDiscount->show_timer ?? false),
                             ];
                         }
                     }
@@ -2262,6 +2299,7 @@ class ProductController extends Controller
                                 'value' => intval($couponRule->percentage),
                                 'start_date' => $promotion->start_date->format('Y-m-d H:i:s'),
                                 'end_date' => $promotion->end_date->format('Y-m-d H:i:s'),
+                                        'show_timer' => (bool) ($promotion->show_timer ?? false),
                             ];
                         }
                     }
@@ -2565,6 +2603,7 @@ class ProductController extends Controller
                                 'value'      => intval($couponRule->percentage),
                                 'start_date' => $promotion->start_date->format('Y-m-d H:i:s'),
                                 'end_date'   => $promotion->end_date->format('Y-m-d H:i:s'),
+                                        'show_timer' => (bool) ($promotion->show_timer ?? false),
                             ];
                         }
                     }
@@ -2829,6 +2868,7 @@ class ProductController extends Controller
                     'final_price' => $individualRule->final_price,
                     'start_date' => $individualDiscount->start_date->format('Y-m-d H:i:s'),
                     'end_date' => $individualDiscount->end_date->format('Y-m-d H:i:s'),
+                                        'show_timer' => (bool) ($individualDiscount->show_timer ?? false),
                 ];
             }
         } else {
@@ -2853,6 +2893,7 @@ class ProductController extends Controller
                         'discount_type' => 'percent',
                         'start_date' => $groupDiscount->start_date->format('Y-m-d H:i:s'),
                         'end_date' => $groupDiscount->end_date->format('Y-m-d H:i:s'),
+                                        'show_timer' => (bool) ($groupDiscount->show_timer ?? false),
                     ];
                 }
             }
@@ -2884,6 +2925,7 @@ class ProductController extends Controller
                         'value' => intval($couponRule->percentage),
                         'start_date' => $promotion->start_date->format('Y-m-d H:i:s'),
                         'end_date' => $promotion->end_date->format('Y-m-d H:i:s'),
+                                        'show_timer' => (bool) ($promotion->show_timer ?? false),
                     ];
                 }
             }
@@ -2938,6 +2980,7 @@ class ProductController extends Controller
                         // 'product_price' => $rule->product_price, // Optional if needed by frontend
                         'start_date' => $individualDiscount->start_date->format('Y-m-d H:i:s'),
                         'end_date' => $individualDiscount->end_date->format('Y-m-d H:i:s'),
+                                        'show_timer' => (bool) ($individualDiscount->show_timer ?? false),
                     ];
                 }
             }
@@ -2964,6 +3007,7 @@ class ProductController extends Controller
                             'discount_type' => 'percent',
                             'start_date' => $groupDiscount->start_date->format('Y-m-d H:i:s'),
                             'end_date' => $groupDiscount->end_date->format('Y-m-d H:i:s'),
+                                        'show_timer' => (bool) ($groupDiscount->show_timer ?? false),
                         ];
                     }
                 }
