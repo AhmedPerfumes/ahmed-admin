@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\ProductReview;
+use App\Services\LinkextWhatsAppService;
 use App\Tables\ProductReviewTable;
 use Botble\Base\Http\Responses\BaseHttpResponse;
 use PHPMailer\PHPMailer\PHPMailer;
@@ -14,6 +15,7 @@ class ProductReviewController extends Controller
 {
     public function index(ProductReviewTable $table)
     {
+        page_title()->setTitle('Product Reviews');
         return $table->renderTable();
     }
 
@@ -26,39 +28,55 @@ class ProductReviewController extends Controller
     /**
      * Handle review approval / unpublishing strictly without triggering coupon or email.
      */
-    public function approve(ProductReview $productReview, Request $request)
+    public function approve(ProductReview $productReview, Request $request, BaseHttpResponse $response)
     {
         $action = $request->input('action', 'publish');
         if ($action === 'unpublish') {
             $productReview->status = 'pending';
             $productReview->save();
-            return back()->with('success_message', 'Review unpublished (status set to pending).');
+            $msg = 'Review unpublished (status set to pending).';
+
+            if ($request->expectsJson() || $request->ajax()) {
+                return $response->setMessage($msg);
+            }
+
+            return back()->with('success_message', $msg);
         }
 
         $productReview->status = 'published';
         $productReview->save();
+        $msg = 'Review approved and published successfully.';
 
-        return back()->with('success_message', 'Review approved and published successfully.');
+        if ($request->expectsJson() || $request->ajax()) {
+            return $response->setMessage($msg);
+        }
+
+        return back()->with('success_message', $msg);
     }
 
     /**
-     * Handle independent coupon generation and reward email sending.
+     * Handle independent coupon generation and simultaneous reward notification sending (Email + WhatsApp + SMS).
      */
-    public function sendCoupon(ProductReview $productReview, Request $request)
+    public function sendCoupon(ProductReview $productReview, Request $request, LinkextWhatsAppService $messagingService, BaseHttpResponse $response)
     {
+        $isAjax = $request->expectsJson() || $request->ajax();
         $selectedCouponId = $request->input('couponId');
 
         if (!$selectedCouponId) {
-            return back()->with('error_message', 'Please select a coupon.');
+            $err = 'Please select a coupon.';
+            return $isAjax ? $response->setError()->setMessage($err) : back()->with('error_message', $err);
         }
 
         if (!$productReview->customer_phone || !$productReview->customer_email) {
-            return back()->with('error_message', 'Customer email and phone number are required to assign a coupon.');
+            $err = 'Customer email and phone number are required to assign a coupon.';
+            return $isAjax ? $response->setError()->setMessage($err) : back()->with('error_message', $err);
         }
 
         $voucherCodeText = 'SURVEY10';
+        $discountLabel = '10%';
         if ($selectedCouponId == env('REVIEW_COUPON_ID_15')) {
             $voucherCodeText = 'SURVEY15';
+            $discountLabel = '15%';
         }
 
         $couponSuccess = false;
@@ -97,22 +115,74 @@ class ProductReviewController extends Controller
             Log::error("Coupon Integration Failed: " . $e->getMessage());
         }
 
-        if ($couponSuccess) {
-            $productReview->coupon_code = $voucherCodeText;
-            $productReview->coupon_sent_at = now();
-            $productReview->save();
+        if (!$couponSuccess) {
+            $err = 'Coupon assignment failed in Smart View (check logs). No Email, WhatsApp, or SMS was sent.';
+            return $isAjax ? $response->setError()->setMessage($err) : back()->with('error_message', $err);
         }
 
-        $this->sendApprovalEmail($productReview, $couponSuccess, $selectedCouponId);
+        $productReview->coupon_code = $voucherCodeText;
+        $productReview->coupon_sent_at = now();
+        $productReview->save();
 
-        if ($couponSuccess) {
-            return back()->with('success_message', "Coupon ($voucherCodeText) assigned and reward email sent to {$productReview->customer_email}.");
+        // 1. Send Email (simultaneous)
+        $emailSent = $this->sendApprovalEmail($productReview, true, $selectedCouponId);
+
+        $productName = ($productReview->product && !empty($productReview->product->name))
+            ? $productReview->product->name
+            : 'our fragrance';
+
+        // 2. Send WhatsApp (simultaneous)
+        $waResult = $messagingService->sendReviewRewardWhatsApp(
+            (string) $productReview->customer_phone,
+            (string) $productReview->customer_name,
+            (string) $productName,
+            $voucherCodeText,
+            $discountLabel
+        );
+
+        // 3. Send SMS (simultaneous)
+        $smsResult = $messagingService->sendReviewRewardSms(
+            (string) $productReview->customer_phone,
+            (string) $productReview->customer_name,
+            (string) $productName,
+            $voucherCodeText,
+            $discountLabel
+        );
+
+        $sentChannels = [];
+        $failedChannels = [];
+
+        if ($emailSent) {
+            $sentChannels[] = "Email ({$productReview->customer_email})";
         } else {
-            return back()->with('error_message', 'Coupon assignment failed (check logs). Reward email was sent without a coupon.');
+            $failedChannels[] = 'Email';
         }
+
+        if (!empty($waResult['success'])) {
+            $sentChannels[] = 'WhatsApp';
+        } else {
+            $failedChannels[] = 'WhatsApp';
+        }
+
+        if (!empty($smsResult['success'])) {
+            $sentChannels[] = 'SMS';
+        } else {
+            $failedChannels[] = 'SMS';
+        }
+
+        if (!empty($sentChannels)) {
+            $msg = "Coupon ({$voucherCodeText}) assigned and sent via: " . implode(', ', $sentChannels) . '.';
+            if (!empty($failedChannels)) {
+                $msg .= ' Could not deliver via: ' . implode(', ', $failedChannels) . ' (check logs for details).';
+            }
+            return $isAjax ? $response->setMessage($msg) : back()->with('success_message', $msg);
+        }
+
+        $err = "Coupon ({$voucherCodeText}) was assigned in Smart View, but Email, WhatsApp, and SMS all failed to send. Please check Laravel logs.";
+        return $isAjax ? $response->setError()->setMessage($err) : back()->with('error_message', $err);
     }
 
-    private function sendApprovalEmail($productReview, $couponAssigned, $couponId = null)
+    private function sendApprovalEmail($productReview, $couponAssigned, $couponId = null): bool
     {
         $mail = new PHPMailer(true);
         try {
@@ -374,8 +444,10 @@ class ProductReviewController extends Controller
 
             $mail->Body = $body;
             $mail->send();
+            return true;
         } catch (Exception $e) {
             Log::error("Failed to send review approval email: {$mail->ErrorInfo}");
+            return false;
         }
     }
 

@@ -15,9 +15,12 @@ use Illuminate\Http\JsonResponse;
 
 class ProductReviewTable extends TableAbstract
 {
+    protected $view = 'admin.reviews.index';
+
     public function setup(): void
     {
         $this->model(ProductReview::class);
+        $this->displayActionsAsDropdown(false);
 
         $this->addActions([
             Action::make('view')
@@ -26,6 +29,71 @@ class ProductReviewTable extends TableAbstract
                 ->route('product-reviews.show')
                 ->label('View Details')
                 ->permission('product-reviews.index'),
+            Action::make('approve')
+                ->label('Approve / Unpublish')
+                ->anyPermissions(['product-reviews.approve', 'product-reviews.edit'])
+                ->renderUsing(function (Action $action) {
+                    /** @var ProductReview $item */
+                    $item = $action->getItem();
+                    $isPublished = $item->status === 'published';
+
+                    $url = route('product-reviews.approve', [
+                        'product_review' => $item->id,
+                        'action'         => $isPublished ? 'unpublish' : 'publish',
+                    ]);
+                    $btnClass = $isPublished ? 'btn-warning' : 'btn-success';
+                    $iconSvg = BaseHelper::renderIcon($isPublished ? 'ti ti-eye-off' : 'ti ti-check');
+                    $title = $isPublished ? 'Unpublish Review' : 'Approve & Publish Review';
+
+                    return sprintf(
+                        '<a href="%s" class="btn btn-sm btn-icon %s" data-dt-single-action data-method="POST" data-bs-toggle="tooltip" data-bs-title="%s" title="%s">%s<span class="sr-only">%s</span></a>',
+                        e($url),
+                        $btnClass,
+                        e($title),
+                        e($title),
+                        $iconSvg,
+                        e($title)
+                    );
+                }),
+            Action::make('send_coupon')
+                ->label('Send Coupon')
+                ->anyPermissions(['product-reviews.send-coupon', 'product-reviews.edit'])
+                ->renderUsing(function (Action $action) {
+                    /** @var ProductReview $item */
+                    $item = $action->getItem();
+                    $hasContact = !empty($item->customer_email) && !empty($item->customer_phone);
+                    $ticketSvg = BaseHelper::renderIcon('ti ti-ticket');
+
+                    if (!$hasContact) {
+                        return sprintf(
+                            '<span class="d-inline-block" tabindex="0" data-bs-toggle="tooltip" data-bs-title="Requires customer email &amp; phone to send coupon" title="Requires customer email &amp; phone to send coupon"><button type="button" class="btn btn-sm btn-icon btn-secondary" disabled style="pointer-events: none; opacity: 0.45;">%s</button></span>',
+                            $ticketSvg
+                        );
+                    }
+
+                    $url = route('product-reviews.send-coupon', $item->id);
+                    $existingCoupon = (string) ($item->coupon_code ?? '');
+                    $btnClass = $existingCoupon !== '' ? 'btn-outline-primary' : 'btn-primary';
+                    $title = $existingCoupon !== ''
+                        ? "Re-send Reward Coupon ({$existingCoupon})"
+                        : 'Generate & Send Coupon (Email, WhatsApp & SMS)';
+                    $productName = ($item->product && $item->product->id) ? $item->product->name : 'N/A';
+
+                    return sprintf(
+                        '<button type="button" class="btn btn-sm btn-icon %s js-open-review-coupon-modal" data-url="%s" data-customer="%s" data-email="%s" data-phone="%s" data-product="%s" data-existing-coupon="%s" data-bs-toggle="tooltip" data-bs-title="%s" title="%s">%s<span class="sr-only">%s</span></button>',
+                        $btnClass,
+                        e($url),
+                        e((string) $item->customer_name),
+                        e((string) $item->customer_email),
+                        e((string) $item->customer_phone),
+                        e((string) $productName),
+                        e($existingCoupon),
+                        e($title),
+                        e($title),
+                        $ticketSvg,
+                        e($title)
+                    );
+                }),
             DeleteAction::make()->route('product-reviews.destroy')
                 ->permission('product-reviews.destroy')
                 ->confirmation(
@@ -43,6 +111,8 @@ class ProductReviewTable extends TableAbstract
             'product_id',
             'order_id',
             'customer_name',
+            'customer_email',
+            'customer_phone',
             'star',
             'comment',
             'status',

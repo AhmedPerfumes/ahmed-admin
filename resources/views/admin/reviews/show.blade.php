@@ -66,6 +66,13 @@
                 <p><strong>Name:</strong> {{ $review->customer_name }}</p>
                 <p><strong>Email:</strong> <a
                         href="mailto:{{ $review->customer_email }}">{{ $review->customer_email }}</a></p>
+                <p class="mb-0"><strong>Phone:</strong>
+                    @if ($review->customer_phone)
+                        <a href="tel:{{ $review->customer_phone }}">{{ $review->customer_phone }}</a>
+                    @else
+                        <span class="text-muted">Not provided</span>
+                    @endif
+                </p>
             </x-core::card.body>
         </x-core::card>
 
@@ -114,7 +121,7 @@
                             @csrf
                             <input type="hidden" name="action" value="publish">
                             <button type="submit" class="btn btn-success w-100">
-                                <i class="ti ti-check"></i> Approve & Publish Review
+                                <x-core::icon name="ti ti-check" class="me-1" /> Approve & Publish Review
                             </button>
                         </form>
                     @else
@@ -123,7 +130,7 @@
                             @csrf
                             <input type="hidden" name="action" value="unpublish">
                             <button type="submit" class="btn btn-outline-warning w-100">
-                                <i class="ti ti-eye-off"></i> Unpublish Review
+                                <x-core::icon name="ti ti-eye-off" class="me-1" /> Unpublish Review
                             </button>
                         </form>
                     @endif
@@ -155,7 +162,7 @@
                     </div>
                 @else
                     <p class="text-muted small mb-3">
-                        You can send a reward coupon to <strong>{{ $review->customer_email }}</strong> via Smart View.
+                        Register a Smart View reward coupon and send it simultaneously via <strong>Email</strong> ({{ $review->customer_email }}), <strong>WhatsApp</strong>, and <strong>SMS</strong> ({{ $review->customer_phone ?: 'no phone' }}).
                     </p>
                 @endif
 
@@ -171,7 +178,7 @@
                     </div>
 
                     <button type="submit" class="btn btn-primary w-100" {{ !$review->customer_phone || !$review->customer_email ? 'disabled' : '' }}>
-                        <i class="ti ti-ticket"></i> {{ $review->coupon_code ? 'Re-send Reward Coupon Email' : 'Generate & Send Coupon Email' }}
+                        <x-core::icon name="ti ti-ticket" class="me-1" /> {{ $review->coupon_code ? 'Re-send Reward (Email, WhatsApp & SMS)' : 'Generate & Send Coupon (Email, WhatsApp & SMS)' }}
                     </button>
                     @if (!$review->customer_phone || !$review->customer_email)
                         <small class="text-danger d-block mt-2">Requires customer phone & email to register coupon.</small>
