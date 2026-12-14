@@ -150,6 +150,7 @@ class PublicCompleteOrderProductController extends Controller
                 'images' => $product->images,
                 'description' => $product->description,
                 'product_qty' => $product->quantity,
+                'maximum_order_quantity' => $product->maximum_order_quantity,
                 'labels' => $labels,
                 'tags' => $tags,
                 'category_name' => $category ? $category->category_name : 'Fragrances',

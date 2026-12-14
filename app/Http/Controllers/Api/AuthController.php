@@ -168,15 +168,41 @@ class AuthController extends Controller
             $mobile_verification->otp = 0;
             $mobile_verification->save();
 
-            $customer = Customer::where('email', $request->email)->orWhere('phone', $request->mobile)->first();
+            $customerName = trim((string) $request->input('name', ''));
+            $customerEmail = $request->filled('email') ? trim((string) $request->input('email')) : null;
+
+            $customer = Customer::where(function ($q) use ($request, $customerEmail) {
+                if ($customerEmail) {
+                    $q->where('email', $customerEmail)->orWhere('phone', $request->mobile);
+                } else {
+                    $q->where('phone', $request->mobile);
+                }
+            })->first();
 
             if (!$customer) {
                 $customer = Customer::create([
-                    'name'      => 'Guest User',
-                    'email'     => $request->email,
+                    'name'      => $customerName !== '' ? $customerName : 'Guest User',
+                    'email'     => $customerEmail,
                     'phone'     => $request->mobile,
-                    'password'  => Hash::make($request->password)
+                    'password'  => Hash::make($request->password ?: '123456')
                 ]);
+            } else {
+                $dirty = false;
+                if ($customerName !== '' && (empty($customer->name) || $customer->name === 'Guest User')) {
+                    $customer->name = $customerName;
+                    $dirty = true;
+                }
+                if (
+                    $customerEmail &&
+                    empty($customer->email) &&
+                    !Customer::where('email', $customerEmail)->where('id', '!=', $customer->id)->exists()
+                ) {
+                    $customer->email = $customerEmail;
+                    $dirty = true;
+                }
+                if ($dirty) {
+                    $customer->save();
+                }
             }
 
             $sessionData = JwtService::createDeviceSession($customer, $request);
@@ -751,9 +777,12 @@ class AuthController extends Controller
         }
 
         if ($flag === 'checkout') {
-            $customer = Customer::where(function ($q) use ($request) {
-                if ($request->filled('email')) {
-                    $q->where('email', $request->email)->orWhere('phone', $request->mobile);
+            $customerName = trim((string) $request->input('name', ''));
+            $customerEmail = $request->filled('email') ? trim((string) $request->input('email')) : null;
+
+            $customer = Customer::where(function ($q) use ($request, $customerEmail) {
+                if ($customerEmail) {
+                    $q->where('email', $customerEmail)->orWhere('phone', $request->mobile);
                 } else {
                     $q->where('phone', $request->mobile);
                 }
@@ -761,11 +790,28 @@ class AuthController extends Controller
 
             if (!$customer) {
                 $customer = Customer::create([
-                    'name'     => 'Guest User',
-                    'email'    => $request->email,
+                    'name'     => $customerName !== '' ? $customerName : 'Guest User',
+                    'email'    => $customerEmail,
                     'phone'    => $request->mobile,
                     'password' => Hash::make($request->password ?: '123456'),
                 ]);
+            } else {
+                $dirty = false;
+                if ($customerName !== '' && (empty($customer->name) || $customer->name === 'Guest User')) {
+                    $customer->name = $customerName;
+                    $dirty = true;
+                }
+                if (
+                    $customerEmail &&
+                    empty($customer->email) &&
+                    !Customer::where('email', $customerEmail)->where('id', '!=', $customer->id)->exists()
+                ) {
+                    $customer->email = $customerEmail;
+                    $dirty = true;
+                }
+                if ($dirty) {
+                    $customer->save();
+                }
             }
 
             $sessionData = JwtService::createDeviceSession($customer, $request);

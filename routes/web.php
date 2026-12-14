@@ -1,5 +1,6 @@
 <?php
 use Illuminate\Support\Facades\Route;
+use Botble\Base\Facades\AdminHelper;
 use App\Http\Controllers\SmsaController;
 use App\Http\Controllers\DynamicSectionController;
 use App\Http\Controllers\PromotionController;
@@ -121,3 +122,66 @@ dashboard_menu()->registerItem([
     'permissions' => ['product-fragrance-notes.index'],
 ]);
 // --- END: Fragrance Profiles ---
+
+// --- START: Analytics Dashboard (UAE Live Tables) ---
+use App\Http\Controllers\Admin\AnalyticsController;
+
+AdminHelper::registerRoutes(function () {
+    $analyticsPermissions = ['analytics.dashboard', 'ecommerce.report.index'];
+
+    Route::group([
+        'prefix' => 'analytics',
+        'as' => 'analytics.',
+    ], function () use ($analyticsPermissions) {
+        Route::get('/', [AnalyticsController::class, 'index'])
+            ->name('dashboard')
+            ->permission($analyticsPermissions);
+
+        // Parallel AJAX Unit Endpoints
+        Route::get('/ajax/kpis', [AnalyticsController::class, 'ajaxKpis'])
+            ->name('ajax.kpis')
+            ->permission($analyticsPermissions);
+        Route::get('/ajax/overview', [AnalyticsController::class, 'ajaxOverview'])
+            ->name('ajax.overview')
+            ->permission($analyticsPermissions);
+        Route::get('/ajax/products', [AnalyticsController::class, 'ajaxProducts'])
+            ->name('ajax.products')
+            ->permission($analyticsPermissions);
+        Route::get('/ajax/product-affinity/{productId}', [AnalyticsController::class, 'ajaxProductAffinity'])
+            ->whereNumber('productId')
+            ->name('ajax.product-affinity')
+            ->permission($analyticsPermissions);
+        Route::get('/ajax/coupons', [AnalyticsController::class, 'ajaxCoupons'])
+            ->name('ajax.coupons')
+            ->permission($analyticsPermissions);
+        Route::get('/ajax/customer-retention', [AnalyticsController::class, 'ajaxCustomerRetention'])
+            ->name('ajax.customer-retention')
+            ->permission($analyticsPermissions);
+        Route::get('/ajax/customer-search', [AnalyticsController::class, 'ajaxCustomerSearch'])
+            ->name('ajax.customer-search')
+            ->permission($analyticsPermissions);
+        Route::get('/ajax/customer-orders/{customerKey}', [AnalyticsController::class, 'ajaxCustomerOrders'])
+            ->where('customerKey', '[A-Za-z0-9_:\-\+@\.]+')
+            ->name('ajax.customer-orders')
+            ->permission($analyticsPermissions);
+        Route::get('/ajax/orders-audit', [AnalyticsController::class, 'ajaxOrdersAudit'])
+            ->name('ajax.orders-audit')
+            ->permission($analyticsPermissions);
+
+        // Streaming CSV Exports
+        Route::get('/export', [AnalyticsController::class, 'export'])
+            ->name('export')
+            ->permission($analyticsPermissions);
+    });
+});
+
+dashboard_menu()->registerItem([
+    'id' => 'cms-plugins-analytics-dashboard',
+    'priority' => 7,
+    'parent_id' => 'cms-plugins-ecommerce',
+    'name' => 'Analytics Dashboard',
+    'icon' => 'fa fa-chart-line',
+    'url' => fn () => route('analytics.dashboard'),
+    'permissions' => ['analytics.dashboard', 'ecommerce.report.index'],
+]);
+// --- END: Analytics Dashboard (UAE Live Tables) ---

@@ -13,6 +13,8 @@ use Botble\Ecommerce\Http\Controllers\PrebookingApiController;
 use App\Http\Controllers\Api\TabbyCronController;
 use App\Http\Controllers\SmsaController;
 use App\Http\Controllers\Api\AiRecommendation;
+use App\Http\Controllers\Api\HeaderSearchV2Controller;
+use App\Http\Controllers\Api\CatalogSearchV2Controller;
 
 /*
 |--------------------------------------------------------------------------
@@ -151,4 +153,9 @@ Route::get('/search-suggestions', [ProductController::class, 'getSearchSuggestio
     Route::withoutMiddleware('restrict.domains')->get('smsa/check-status', [SmsaController::class, 'checkDeliveryStatus'])->name('smsa.check_status');
 
     Route::withoutMiddleware('restrict.domains')->get('products/recommendation', [AiRecommendation::class, 'syncAiRecommendations']);
+
+    // Additive V2 Header Search, Peak-Sale Catalog & Live-Status Routes (legacy endpoints remain untouched)
+    Route::withoutMiddleware('customLogs')->get('/v2/search-suggestions', [HeaderSearchV2Controller::class, 'suggestions']);
+    Route::withoutMiddleware('customLogs')->match(['get', 'post'], '/v2/all-products', [CatalogSearchV2Controller::class, 'allProducts']);
+    Route::withoutMiddleware('customLogs')->post('/v2/products/live-status', [CatalogSearchV2Controller::class, 'liveStatus']);
 });

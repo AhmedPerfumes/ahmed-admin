@@ -605,4 +605,13 @@ return [
         'flag' => 'product-categories.import',
         'parent_flag' => 'tools.data-synchronize',
     ],
+
+    /**
+     * Analytics Dashboard (Live Ecommerce Tables)
+     */
+    [
+        'name' => 'Analytics Dashboard',
+        'flag' => 'analytics.dashboard',
+        'parent_flag' => 'plugins.ecommerce',
+    ],
 ];
