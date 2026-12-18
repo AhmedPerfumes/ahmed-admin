@@ -162,6 +162,33 @@ class AnalyticsController extends Controller
     }
 
     /**
+     * Extract gateway failure description from payments.description (always null for COD or paid orders).
+     */
+    private function resolvePaymentFailureReason(?string $channel, ?string $paymentStatus, ?string $description, bool $isValid): ?string
+    {
+        if ($isValid) {
+            return null;
+        }
+        $ch = strtolower(trim((string) $channel));
+        if ($ch === '' || $ch === 'cod' || $ch === 'cash_on_delivery') {
+            return null;
+        }
+        $ps = strtolower(trim((string) $paymentStatus));
+        if ($ps === 'completed') {
+            return null;
+        }
+        $desc = $this->cleanText($description);
+        if ($desc === '') {
+            return null;
+        }
+        if (in_array(strtolower($desc), ['authorised', 'authorized', 'closed', 'fully_captured'], true)) {
+            return null;
+        }
+
+        return $desc;
+    }
+
+    /**
      * Normalize UAE Emirate / City name cleanly.
      */
     private function normalizeUaeEmirate(?string $city, ?string $state): string
@@ -2106,6 +2133,7 @@ class AnalyticsController extends Controller
                 'o.created_at',
                 'p.payment_channel',
                 'p.status as payment_status',
+                'p.description as payment_description',
                 'p.charge_id'
             )
             ->orderByDesc('o.id');
@@ -2200,6 +2228,7 @@ class AnalyticsController extends Controller
                 'order_status' => $os ?: ($isValid ? 'completed' : 'pending'),
                 'payment_channel' => $this->formatPaymentChannelLabel($ord->payment_channel),
                 'payment_status' => $ps ?: 'N/A',
+                'failure_reason' => $this->resolvePaymentFailureReason($ord->payment_channel, $ps, $ord->payment_description ?? null, $isValid),
                 'is_valid_revenue' => $isValid,
                 'category' => $categoryBadge,
                 'city' => $addr ? $this->normalizeUaeEmirate($addr->city, $addr->state) : '-',
@@ -2274,7 +2303,8 @@ class AnalyticsController extends Controller
                 'o.status as order_status',
                 'o.created_at',
                 'p.payment_channel',
-                'p.status as payment_status'
+                'p.status as payment_status',
+                'p.description as payment_description'
             )
             ->orderByDesc('o.id')
             ->get();
@@ -2387,6 +2417,7 @@ class AnalyticsController extends Controller
                 'amount_formatted' => $this->money(floatval($ord->amount)),
                 'payment_channel' => $this->formatPaymentChannelLabel($ord->payment_channel),
                 'payment_status' => $ps ?: 'N/A',
+                'failure_reason' => $this->resolvePaymentFailureReason($ord->payment_channel, $ps, $ord->payment_description ?? null, $isValid),
                 'order_status' => $os ?: ($isValid ? 'completed' : 'pending'),
                 'category' => $cat,
                 'is_valid' => $isValid,
@@ -2488,6 +2519,7 @@ class AnalyticsController extends Controller
             'Order Status',
             'Payment Gateway',
             'Payment Status',
+            'Payment Failure Reason',
             'Valid Revenue Order',
             'Customer Name',
             'Customer Phone',
@@ -2511,6 +2543,7 @@ class AnalyticsController extends Controller
                 'o.created_at',
                 'p.payment_channel',
                 'p.status as payment_status',
+                'p.description as payment_description',
                 'c.name as cust_name',
                 'c.phone as cust_phone',
                 'c.email as cust_email'
@@ -2567,6 +2600,7 @@ class AnalyticsController extends Controller
                 $os,
                 $this->formatPaymentChannelLabel($ord->payment_channel),
                 $ps ?: '-',
+                $this->resolvePaymentFailureReason($ord->payment_channel, $ps, $ord->payment_description ?? null, $isValid) ?? '',
                 $isValid ? 'Yes' : 'No',
                 $ord->cust_name ?: ($addr->name ?? 'Guest'),
                 $phone !== '' ? ("\t" . $phone) : '-',

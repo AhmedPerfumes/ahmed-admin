@@ -131,7 +131,9 @@ class ProductReviewTable extends TableAbstract
             IdColumn::make(),
             Column::make('product_name')
                 ->title('Product')
-                ->alignStart(),
+                ->alignStart()
+                ->searchable(false)
+                ->orderable(false),
             Column::make('customer_name')
                 ->title('Customer')
                 ->alignStart(),
@@ -173,6 +175,28 @@ class ProductReviewTable extends TableAbstract
                     return '<span class="badge bg-primary">' . e($item->coupon_code) . '</span>';
                 }
                 return '<span class="text-muted">—</span>';
+            })
+            ->filter(function ($query) {
+                $keyword = trim((string) $this->request()->input('search.value'));
+                if ($keyword !== '') {
+                    $like = '%' . $keyword . '%';
+                    return $query->where(function ($subQuery) use ($like) {
+                        $subQuery
+                            ->where('product_reviews.id', 'LIKE', $like)
+                            ->orWhere('product_reviews.customer_name', 'LIKE', $like)
+                            ->orWhere('product_reviews.customer_email', 'LIKE', $like)
+                            ->orWhere('product_reviews.customer_phone', 'LIKE', $like)
+                            ->orWhere('product_reviews.comment', 'LIKE', $like)
+                            ->orWhere('product_reviews.status', 'LIKE', $like)
+                            ->orWhere('product_reviews.coupon_code', 'LIKE', $like)
+                            ->orWhere('product_reviews.star', 'LIKE', $like)
+                            ->orWhereHas('product', function ($productQuery) use ($like) {
+                                $productQuery->where('ec_products.name', 'LIKE', $like);
+                            });
+                    });
+                }
+
+                return $query;
             });
 
         return $this->toJson($data);

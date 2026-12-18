@@ -432,6 +432,17 @@
         text-overflow: ellipsis;
         margin-top: 1px;
     }
+    .ag-fail-reason {
+        margin-top: 0.26rem;
+        font-size: 0.69rem;
+        line-height: 1.32;
+        color: #fca5a5;
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+        word-break: break-word;
+    }
 
     /* High-contrast Semantic Badges (Immune to Tabler .bg-* !important) */
     .ret-badge {
@@ -2131,7 +2142,8 @@ function initUaeAnalytics() {
                 (o.customer_name && o.customer_name.toLowerCase().includes(q)) ||
                 (o.customer_phone && o.customer_phone.toLowerCase().includes(q)) ||
                 (o.emirate && o.emirate.toLowerCase().includes(q)) ||
-                (o.payment_channel && o.payment_channel.toLowerCase().includes(q))
+                (o.payment_channel && o.payment_channel.toLowerCase().includes(q)) ||
+                (o.failure_reason && o.failure_reason.toLowerCase().includes(q))
             );
         }
         if (rows.length === 0) {
@@ -2154,10 +2166,9 @@ function initUaeAnalytics() {
                     <div class="d-flex flex-wrap align-items-center gap-1">
                         <span class="text-white fs-9 fw-medium">${escHtml(shortPaymentLabel(o.payment_channel))}</span>
                         <span class="ret-badge ${resolvePaymentStatusBadgeClass(o.payment_status)}">${escHtml(o.payment_status)}</span>
-                    </div>
-                    <div class="mt-1">
                         <span class="ret-badge ${resolveOrderStatusBadgeClass(o.order_status, o.category)} text-uppercase">${escHtml(o.order_status)}</span>
                     </div>
+                    ${o.failure_reason ? `<div class="ag-fail-reason" title="${escHtml(o.failure_reason)}">${escHtml(o.failure_reason)}</div>` : ''}
                 </td>
                 <td class="text-end ag-mono fw-semibold ${o.is_valid ? 'ag-emerald' : 'text-white'}">${escHtml(o.amount_formatted)}</td>
                 <td class="text-end">
@@ -2256,26 +2267,26 @@ function initUaeAnalytics() {
                         </div>
                     </div>
                     <div class="d-flex align-items-center gap-2">
-                        <input type="text" class="ag-input" style="width: 190px;" placeholder="Filter order #, phone, Emirate..." aria-label="Filter recent orders" oninput="window.UaeAnalytics.filterAudit(this.value)">
+                        <input type="text" class="ag-input" style="width: 210px;" placeholder="Filter order #, phone, reason..." aria-label="Filter recent orders" oninput="window.UaeAnalytics.filterAudit(this.value)">
                         <button type="button" class="ag-btn" onclick="window.UaeAnalytics.triggerExport('failed_payments')">Export Failed</button>
                     </div>
                 </div>
                 <div class="ag-table-wrap">
                     <table class="ag-table">
                         <colgroup>
-                            <col style="width: 15%;">
-                            <col style="width: 23%;">
-                            <col style="width: 25%;">
-                            <col style="width: 18%;">
+                            <col style="width: 14%;">
+                            <col style="width: 20%;">
+                            <col style="width: 20%;">
+                            <col style="width: 28%;">
                             <col style="width: 11%;">
-                            <col style="width: 8%;">
+                            <col style="width: 7%;">
                         </colgroup>
                         <thead>
                             <tr>
                                 <th>Order</th>
                                 <th>Customer</th>
                                 <th>Items</th>
-                                <th>Payment &amp; Status</th>
+                                <th>Payment, Status &amp; Failure Reason</th>
                                 <th class="text-end">Amount</th>
                                 <th class="text-end">History</th>
                             </tr>
@@ -2359,6 +2370,7 @@ function initUaeAnalytics() {
                                         <div class="mt-1">
                                             <span class="ret-badge ${resolveOrderStatusBadgeClass(ord.order_status, ord.category)} text-uppercase">${escHtml(ord.order_status)}</span>
                                         </div>
+                                        ${ord.failure_reason ? `<div class="ag-fail-reason" title="${escHtml(ord.failure_reason)}">${escHtml(ord.failure_reason)}</div>` : ''}
                                     </td>
                                     <td class="text-end ag-mono fw-semibold ${ord.is_valid_revenue ? 'ag-emerald' : 'ag-muted text-decoration-line-through'}">${escHtml(ord.amount_formatted)}</td>
                                 </tr>
