@@ -421,6 +421,10 @@ class AnalyticsController extends Controller
                 'o.id',
                 'o.user_id',
                 'o.amount',
+                'o.tax_amount',
+                'o.shipping_amount',
+                'o.service_amount',
+                'o.cod_charge',
                 'o.discount_amount',
                 'o.coupon_code',
                 'o.status as order_status',
@@ -431,6 +435,9 @@ class AnalyticsController extends Controller
         $totalAttempts = 0;
         $validOrders = 0;
         $validRevenue = 0.0;
+        $validGrossExTaxCharges = 0.0;
+        $validTaxTotal = 0.0;
+        $validOtherChargesTotal = 0.0;
         $validDiscount = 0.0;
         $couponDiscount = 0.0;
         $itemPromoDiscount = 0.0;
@@ -455,8 +462,17 @@ class AnalyticsController extends Controller
             if ($this->isValidOrder($os, $ps)) {
                 $oid = intval($row->id);
                 $normCode = $this->normalizeCouponCode($row->coupon_code ?? '', $knownRules);
+                $ordTax = max(0.0, floatval($row->tax_amount ?? 0));
+                $ordOtherCharges = max(0.0, floatval($row->shipping_amount ?? 0))
+                    + max(0.0, floatval($row->service_amount ?? 0))
+                    + max(0.0, floatval($row->cod_charge ?? 0));
+                $ordGrossEx = max(0.0, $amt - $ordTax - $ordOtherCharges);
+
                 $validOrders++;
                 $validRevenue += $amt;
+                $validGrossExTaxCharges += $ordGrossEx;
+                $validTaxTotal += $ordTax;
+                $validOtherChargesTotal += $ordOtherCharges;
                 $validOrderIds[] = $oid;
                 $validOrderMeta[$oid] = [
                     'order_disc' => abs(floatval($row->discount_amount ?? 0)),
@@ -553,6 +569,10 @@ class AnalyticsController extends Controller
             'data' => [
                 'net_revenue' => round($validRevenue, 2),
                 'net_revenue_formatted' => $this->money($validRevenue),
+                'gross_revenue_ex_tax_charges' => round($validGrossExTaxCharges, 2),
+                'gross_revenue_ex_tax_charges_formatted' => $this->money($validGrossExTaxCharges),
+                'valid_tax_formatted' => $this->money($validTaxTotal),
+                'valid_other_charges_formatted' => $this->money($validOtherChargesTotal),
                 'botble_gross_paid_formatted' => $this->money($botbleGrossPaid),
                 'total_discount' => round($validDiscount, 2),
                 'total_discount_formatted' => $this->money($validDiscount),
@@ -1270,16 +1290,18 @@ class AnalyticsController extends Controller
         $orderIds = $orders->pluck('id')->map(fn ($id) => intval($id))->toArray();
         $itemDiscountByOrder = [];
         if (!empty($orderIds)) {
-            foreach (array_chunk($orderIds, 2000) as $chunk) {
-                $opRows = DB::table('ec_order_product')
-                    ->whereIn('order_id', $chunk)
-                    ->whereRaw('COALESCE(is_gift, 0) = 0')
-                    ->where('discount_amount', '>', 0)
-                    ->groupBy('order_id')
-                    ->selectRaw('order_id, SUM(COALESCE(discount_amount, 0)) as sum_disc')
-                    ->get();
-                foreach ($opRows as $opRow) {
-                    $itemDiscountByOrder[intval($opRow->order_id)] = abs(floatval($opRow->sum_disc));
+            $wantedOrderMap = array_fill_keys($orderIds, true);
+            $opRows = DB::table('ec_order_product')
+                ->whereBetween('order_id', [min($orderIds), max($orderIds)])
+                ->whereRaw('COALESCE(is_gift, 0) = 0')
+                ->where('discount_amount', '>', 0)
+                ->groupBy('order_id')
+                ->selectRaw('order_id, SUM(COALESCE(discount_amount, 0)) as sum_disc')
+                ->get();
+            foreach ($opRows as $opRow) {
+                $oid = intval($opRow->order_id);
+                if (isset($wantedOrderMap[$oid])) {
+                    $itemDiscountByOrder[$oid] = abs(floatval($opRow->sum_disc));
                 }
             }
         }
@@ -1394,6 +1416,8 @@ class AnalyticsController extends Controller
         $couponAov = $couponCodeValidOrders > 0 ? round($couponValidRevenue / $couponCodeValidOrders, 2) : 0.0;
         $noCouponAov = $noCouponValidOrders > 0 ? round($noCouponValidRevenue / $noCouponValidOrders, 2) : 0.0;
 
+        $campaignsBundle = $this->buildCampaignsTimelineDataset($startDate, $endDate, $discountRules);
+
         return response()->json([
             'status' => 'success',
             'data' => [
@@ -1423,8 +1447,285 @@ class AnalyticsController extends Controller
                     'no_coupon_aov_formatted' => $this->money($noCouponAov),
                 ],
                 'coupons' => $couponList,
+                'campaigns_lifetime' => $campaignsBundle['lifetime'],
+                'campaigns_period' => $campaignsBundle['period'],
             ],
         ]);
+    }
+
+    /**
+     * Build Campaign & Promotion Timeline performance across all-time and selected date range
+     * from ec_order_product.campaign + ec_orders + promotions.
+     */
+    private function buildCampaignsTimelineDataset(Carbon $startDate, Carbon $endDate, array $knownCouponRules = []): array
+    {
+        $promoMetaByKey = [];
+        if (Schema::hasTable('promotions')) {
+            $pRows = DB::table('promotions')
+                ->whereRaw('COALESCE(isDeleted, 0) = 0')
+                ->select('name', 'type', 'start_date', 'end_date')
+                ->orderBy('id', 'DESC')
+                ->get();
+            foreach ($pRows as $pr) {
+                $pName = trim((string) ($pr->name ?? ''));
+                if ($pName === '') {
+                    continue;
+                }
+                $k1 = mb_strtolower($pName, 'UTF-8');
+                if (!isset($promoMetaByKey[$k1])) {
+                    $promoMetaByKey[$k1] = [
+                        'title' => $pName,
+                        'type' => strtolower((string) $pr->type),
+                    ];
+                }
+            }
+        }
+
+        $campLines = DB::table('ec_order_product')
+            ->whereNotNull('campaign')
+            ->whereRaw("TRIM(campaign) != ''")
+            ->groupBy('order_id', 'campaign', 'is_gift')
+            ->selectRaw('
+                order_id,
+                TRIM(campaign) as raw_campaign,
+                COALESCE(is_gift, 0) as is_gift,
+                SUM(qty) as units,
+                SUM(COALESCE(discount_amount, 0)) as line_disc
+            ')
+            ->get();
+
+        if ($campLines->isEmpty()) {
+            return ['lifetime' => [], 'period' => []];
+        }
+
+        $taggedOrderMap = [];
+        foreach ($campLines as $clRow) {
+            $taggedOrderMap[intval($clRow->order_id)] = true;
+        }
+        $minTaggedId = min(array_keys($taggedOrderMap));
+        $maxTaggedId = max(array_keys($taggedOrderMap));
+
+        $ordersById = [];
+        $oRows = DB::table('ec_orders as o')
+            ->leftJoin('payments as p', 'p.id', '=', 'o.payment_id')
+            ->whereBetween('o.id', [$minTaggedId, $maxTaggedId])
+            ->whereRaw('COALESCE(o.is_finished, 1) = 1')
+            ->whereNotIn('o.status', ['trash', 'draft'])
+            ->select(
+                'o.id',
+                'o.amount',
+                'o.tax_amount',
+                'o.shipping_amount',
+                'o.service_amount',
+                'o.cod_charge',
+                'o.coupon_code',
+                'o.status as order_status',
+                'o.created_at',
+                'p.status as payment_status'
+            )
+            ->get();
+        foreach ($oRows as $or) {
+            $oidKey = intval($or->id);
+            if (isset($taggedOrderMap[$oidKey])) {
+                $ordersById[$oidKey] = $or;
+            }
+        }
+
+        $startTs = $startDate->timestamp;
+        $endTs = $endDate->timestamp;
+
+        $buckets = [
+            'lifetime' => [],
+            'period' => [],
+        ];
+
+        foreach ($campLines as $cl) {
+            $oid = intval($cl->order_id);
+            $ord = $ordersById[$oid] ?? null;
+            if (!$ord) {
+                continue;
+            }
+
+            $rawCamp = $this->cleanText($cl->raw_campaign);
+            if ($rawCamp === '') {
+                continue;
+            }
+            $cKey = mb_strtolower($rawCamp, 'UTF-8');
+
+            $os = strtolower(trim((string) $ord->order_status));
+            $ps = strtolower(trim((string) $ord->payment_status));
+            $isValid = $this->isValidOrder($os, $ps);
+            $ordTs = $ord->created_at ? strtotime($ord->created_at) : null;
+            $inPeriod = ($ordTs !== null && $ordTs >= $startTs && $ordTs <= $endTs);
+
+            $amt = floatval($ord->amount);
+            $ordTax = max(0.0, floatval($ord->tax_amount ?? 0));
+            $ordCharges = max(0.0, floatval($ord->shipping_amount ?? 0))
+                + max(0.0, floatval($ord->service_amount ?? 0))
+                + max(0.0, floatval($ord->cod_charge ?? 0));
+            $ordGrossEx = max(0.0, $amt - $ordTax - $ordCharges);
+
+            $isGiftLine = intval($cl->is_gift) === 1;
+            $units = max(0, intval($cl->units));
+            $lineDisc = abs(floatval($cl->line_disc));
+            $ordCouponUpper = strtoupper(trim((string) ($ord->coupon_code ?? '')));
+
+            $scopesToUpdate = ['lifetime'];
+            if ($inPeriod) {
+                $scopesToUpdate[] = 'period';
+            }
+
+            foreach ($scopesToUpdate as $sc) {
+                if (!isset($buckets[$sc][$cKey])) {
+                    $buckets[$sc][$cKey] = [
+                        'key' => $cKey,
+                        'raw_name' => $rawCamp,
+                        'valid_orders_map' => [],
+                        'non_valid_orders_map' => [],
+                        'net_revenue' => 0.0,
+                        'gross_revenue' => 0.0,
+                        'paid_units' => 0,
+                        'gift_units' => 0,
+                        'discount_value' => 0.0,
+                        'coupon_match_orders' => 0,
+                        'min_valid_ts' => null,
+                        'max_valid_ts' => null,
+                        'min_any_ts' => null,
+                        'max_any_ts' => null,
+                    ];
+                }
+
+                $entry = &$buckets[$sc][$cKey];
+
+                if ($ordTs !== null) {
+                    if ($entry['min_any_ts'] === null || $ordTs < $entry['min_any_ts']) {
+                        $entry['min_any_ts'] = $ordTs;
+                    }
+                    if ($entry['max_any_ts'] === null || $ordTs > $entry['max_any_ts']) {
+                        $entry['max_any_ts'] = $ordTs;
+                    }
+                }
+
+                if ($isValid) {
+                    if (!isset($entry['valid_orders_map'][$oid])) {
+                        $entry['valid_orders_map'][$oid] = true;
+                        $entry['net_revenue'] += $amt;
+                        $entry['gross_revenue'] += $ordGrossEx;
+                        if ($ordCouponUpper !== '' && $ordCouponUpper === strtoupper($rawCamp)) {
+                            $entry['coupon_match_orders']++;
+                        }
+                    }
+                    if ($isGiftLine) {
+                        $entry['gift_units'] += $units;
+                    } else {
+                        $entry['paid_units'] += $units;
+                    }
+                    $entry['discount_value'] += $lineDisc;
+
+                    if ($ordTs !== null) {
+                        if ($entry['min_valid_ts'] === null || $ordTs < $entry['min_valid_ts']) {
+                            $entry['min_valid_ts'] = $ordTs;
+                        }
+                        if ($entry['max_valid_ts'] === null || $ordTs > $entry['max_valid_ts']) {
+                            $entry['max_valid_ts'] = $ordTs;
+                        }
+                    }
+                } else {
+                    $entry['non_valid_orders_map'][$oid] = true;
+                }
+                unset($entry);
+            }
+        }
+
+        $result = ['lifetime' => [], 'period' => []];
+        foreach (['lifetime', 'period'] as $sc) {
+            $rows = [];
+            foreach ($buckets[$sc] as $cKey => $b) {
+                $validCnt = count($b['valid_orders_map']);
+                $nonValidCnt = count($b['non_valid_orders_map']);
+                if ($validCnt === 0 && $nonValidCnt === 0) {
+                    continue;
+                }
+
+                $minTs = $b['min_valid_ts'] ?? $b['min_any_ts'];
+                $maxTs = $b['max_valid_ts'] ?? $b['max_any_ts'];
+                $startDt = $minTs ? Carbon::createFromTimestamp($minTs, self::TZ) : null;
+                $endDt = $maxTs ? Carbon::createFromTimestamp($maxTs, self::TZ) : null;
+                $startStr = $startDt ? $startDt->format('Y-m-d') : '-';
+                $endStr = $endDt ? $endDt->format('Y-m-d') : '-';
+                $activeDays = ($startDt && $endDt)
+                    ? max(1, $startDt->copy()->startOfDay()->diffInDays($endDt->copy()->startOfDay()) + 1)
+                    : 1;
+
+                $promoMeta = $promoMetaByKey[$cKey] ?? null;
+                $upperRaw = strtoupper($b['raw_name']);
+                $isSample = str_contains($cKey, 'free_sample') || str_contains($cKey, 'sample_');
+
+                if ($isSample) {
+                    $promoType = 'sample';
+                    $promoTypeLabel = '3ML Sample';
+                } elseif (
+                    ($promoMeta && in_array($promoMeta['type'], ['bogo', 'buy_x_get_y'], true))
+                    || str_contains($cKey, 'bogo')
+                    || preg_match('/(?:^|[\s_-])b\d+g(?:\d+|o)(?:$|[\s_-])|buy[_\s]+\d+[_\s]+get[_\s]+\d+/i', $cKey)
+                ) {
+                    $promoType = 'bogo';
+                    $promoTypeLabel = 'BOGO';
+                } elseif (
+                    ($promoMeta && $promoMeta['type'] === 'foc')
+                    || str_contains($cKey, 'foc')
+                    || str_contains($cKey, 'free_gift')
+                    || ($b['gift_units'] > 0 && $b['paid_units'] === 0)
+                ) {
+                    $promoType = 'foc';
+                    $promoTypeLabel = 'Free Gift (FOC)';
+                } elseif (
+                    isset($knownCouponRules[$upperRaw])
+                    || $b['coupon_match_orders'] > 0
+                    || ($promoMeta && $promoMeta['type'] === 'coupon')
+                ) {
+                    $promoType = 'coupon';
+                    $promoTypeLabel = 'Coupon';
+                } else {
+                    $promoType = 'sale';
+                    $promoTypeLabel = $activeDays <= 2 ? 'Flash Sale' : 'Sale Discount';
+                }
+
+                $displayName = $promoMeta['title'] ?? $b['raw_name'];
+                $ordersPerDay = round($validCnt / $activeDays, 1);
+                $aov = $validCnt > 0 ? round($b['net_revenue'] / $validCnt, 2) : 0.0;
+
+                $rows[] = [
+                    'campaign' => $b['raw_name'],
+                    'display_name' => $displayName,
+                    'promo_type' => $promoType,
+                    'promo_type_label' => $promoTypeLabel,
+                    'is_sample' => $isSample,
+                    'start_date' => $startStr,
+                    'end_date' => $endStr,
+                    'last_ts' => $maxTs ?? 0,
+                    'active_days' => $activeDays,
+                    'valid_orders' => $validCnt,
+                    'non_valid_orders' => $nonValidCnt,
+                    'orders_per_day' => $ordersPerDay,
+                    'paid_units' => $b['paid_units'],
+                    'gift_units' => $b['gift_units'],
+                    'discount_value' => round($b['discount_value'], 2),
+                    'discount_value_formatted' => $this->money($b['discount_value']),
+                    'gross_revenue' => round($b['gross_revenue'], 2),
+                    'gross_revenue_formatted' => $this->money($b['gross_revenue']),
+                    'net_revenue' => round($b['net_revenue'], 2),
+                    'net_revenue_formatted' => $this->money($b['net_revenue']),
+                    'aov' => $aov,
+                    'aov_formatted' => $this->money($aov),
+                ];
+            }
+
+            usort($rows, fn ($a, $b) => ($b['net_revenue'] <=> $a['net_revenue']) ?: ($b['valid_orders'] <=> $a['valid_orders']));
+            $result[$sc] = $rows;
+        }
+
+        return $result;
     }
 
     // =========================================================================
@@ -2484,6 +2785,34 @@ class AnalyticsController extends Controller
                     fputcsv($handle, ['Coupon Code', 'Rule', 'Valid Orders', 'Cancelled/Failed Orders', 'Total Discount Given (AED)', 'Net Revenue (AED)', 'Avg Order Value (AED)', 'Effective Discount (%)']);
                     foreach ($res['data']['coupons'] ?? [] as $c) {
                         fputcsv($handle, [$c['code'], $c['rule_label'], $c['valid_orders'], $c['non_valid_orders'], number_format($c['discount_given'], 2, '.', ''), number_format($c['net_revenue'], 2, '.', ''), number_format($c['aov'], 2, '.', ''), $c['effective_discount_pct'] . '%']);
+                    }
+                    break;
+                case 'campaigns':
+                    $campScope = $request->get('scope', 'lifetime') === 'period' ? 'period' : 'lifetime';
+                    $incSamples = intval($request->get('include_samples', 0)) === 1;
+                    $bundle = $this->buildCampaignsTimelineDataset($startDate, $endDate, $this->loadKnownCouponRules());
+                    fputcsv($handle, ['Campaign Name', 'Raw Tag', 'Promotion Type', 'First Order Date', 'Last Order Date', 'Active Days', 'Valid Orders', 'Orders / Day', 'Canc / Failed Orders', 'Paid Units', 'Free Gift Units', 'Discount / Gift Value (AED)', 'Gross Revenue Ex-Tax & Fees (AED)', 'Net Valid Revenue (AED)', 'Basket AOV (AED)']);
+                    foreach ($bundle[$campScope] ?? [] as $cm) {
+                        if (!$incSamples && !empty($cm['is_sample'])) {
+                            continue;
+                        }
+                        fputcsv($handle, [
+                            $cm['display_name'],
+                            $cm['campaign'],
+                            $cm['promo_type_label'],
+                            $cm['start_date'],
+                            $cm['end_date'],
+                            $cm['active_days'],
+                            $cm['valid_orders'],
+                            $cm['orders_per_day'],
+                            $cm['non_valid_orders'],
+                            $cm['paid_units'],
+                            $cm['gift_units'],
+                            number_format($cm['discount_value'], 2, '.', ''),
+                            number_format($cm['gross_revenue'], 2, '.', ''),
+                            number_format($cm['net_revenue'], 2, '.', ''),
+                            number_format($cm['aov'], 2, '.', ''),
+                        ]);
                     }
                     break;
                 case 'customer_retention':

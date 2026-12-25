@@ -659,7 +659,8 @@
                     <div class="d-flex flex-column gap-1">
                         <button type="button" class="ag-btn justify-content-start" onclick="window.UaeAnalytics.triggerExport('orders')">Orders &amp; Revenue</button>
                         <button type="button" class="ag-btn justify-content-start" onclick="window.UaeAnalytics.triggerExport('products')">Products &amp; Ratings</button>
-                        <button type="button" class="ag-btn justify-content-start" onclick="window.UaeAnalytics.triggerExport('coupons')">Coupons &amp; Discounts</button>
+                        <button type="button" class="ag-btn justify-content-start" onclick="window.UaeAnalytics.triggerExport('campaigns')">Campaigns &amp; Promotions</button>
+                        <button type="button" class="ag-btn justify-content-start" onclick="window.UaeAnalytics.triggerExport('coupons')">Coupon Codes</button>
                         <button type="button" class="ag-btn justify-content-start" onclick="window.UaeAnalytics.triggerExport('customer_retention')">Customer Retention</button>
                         <button type="button" class="ag-btn justify-content-start" onclick="window.UaeAnalytics.triggerExport('failed_payments')">Failed Payment Leads</button>
                     </div>
@@ -700,7 +701,7 @@
         <li class="nav-item" role="presentation">
             <button class="nav-link ag-tab-link" id="tab-btn-coupons" data-bs-toggle="pill" data-bs-target="#tab-coupons" type="button" role="tab">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg>
-                <span>Coupons &amp; Discounts</span>
+                <span>Coupons &amp; Promotions</span>
             </button>
         </li>
         <li class="nav-item" role="presentation">
@@ -965,12 +966,26 @@ function initUaeAnalytics() {
                             <div class="ag-kpi-label"><span>Net Valid Revenue</span>${svgInfo}</div>
                             <div class="ag-kpi-val">${escHtml(d.net_revenue_formatted || '0.00 AED')}</div>
                         </div>
-                        <div class="ag-kpi-sub">Discounts: <strong>${escHtml(d.total_discount_formatted || '0.00 AED')}</strong></div>
+                        <div class="ag-kpi-sub">
+                            <div class="d-flex align-items-center justify-content-between gap-1 mb-1">
+                                <span>Gross Revenue:</span>
+                                <strong class="ag-mono text-white">${escHtml(d.gross_revenue_ex_tax_charges_formatted || '0.00 AED')}</strong>
+                            </div>
+                            <div class="d-flex align-items-center justify-content-between gap-1">
+                                <span>Discounts:</span>
+                                <strong class="ag-mono">${escHtml(d.total_discount_formatted || '0.00 AED')}</strong>
+                            </div>
+                        </div>
                         <div class="ag-popover">
                             <div class="ag-pop-block">
                                 <div class="ag-pop-title">Net Valid Revenue (${escHtml(d.net_revenue_formatted)})</div>
                                 <code class="ag-pop-eq">SUM(ec_orders.amount) on Valid Orders</code>
-                                <div class="ag-pop-note">Excludes cancelled, returned, draft, and failed checkouts.${d.botble_gross_paid_formatted ? ` Botble gross completed payments (incl. returned/cancelled): ${escHtml(d.botble_gross_paid_formatted)}.` : ''}</div>
+                                <div class="ag-pop-note">Excludes cancelled, returned, trash, draft, and failed checkouts.${d.botble_gross_paid_formatted ? ` Botble gross completed payments (incl. returned/cancelled): ${escHtml(d.botble_gross_paid_formatted)}.` : ''}</div>
+                            </div>
+                            <div class="ag-pop-block">
+                                <div class="ag-pop-title">Gross Revenue — Excl. Taxes &amp; Charges (${escHtml(d.gross_revenue_ex_tax_charges_formatted || '0.00 AED')})</div>
+                                <code class="ag-pop-eq">SUM(amount &minus; tax_amount &minus; shipping_amount &minus; service_amount &minus; cod_charge)</code>
+                                <div class="ag-pop-note">Pure product revenue excluding all 5% VAT (${escHtml(d.valid_tax_formatted || '0.00 AED')}) and shipping/service/COD charges (${escHtml(d.valid_other_charges_formatted || '0.00 AED')}).</div>
                             </div>
                             <div class="ag-pop-block">
                                 <div class="ag-pop-title">Discounts Applied (${escHtml(d.total_discount_formatted || '0.00 AED')})</div>
@@ -1535,12 +1550,122 @@ function initUaeAnalytics() {
     };
 
     // =========================================================================
-    //  UNIT 4: COUPONS & DISCOUNTS (6-COLUMN ZERO-SCROLL TABLE)
+    //  UNIT 4: COUPONS, DISCOUNTS & CAMPAIGN TIMELINE (6-COLUMN ZERO-SCROLL)
     // =========================================================================
+    const campState = {
+        lifetime: [],
+        period: [],
+        scope: 'lifetime',
+        typeFilter: 'all',
+        includeSamples: false,
+        sort: 'net_revenue',
+        search: ''
+    };
+
+    function resolvePromoTypeBadgeHtml(promoType, label) {
+        if (promoType === 'bogo') return `<span class="ret-badge ret-badge-completed">${escHtml(label)}</span>`;
+        if (promoType === 'foc') return `<span class="ret-badge ret-badge-processing">${escHtml(label)}</span>`;
+        if (promoType === 'coupon') return `<span class="ret-badge ret-badge-cancelled">${escHtml(label)}</span>`;
+        if (promoType === 'sample') return `<span class="ret-badge ret-badge-neutral">${escHtml(label)}</span>`;
+        return `<span class="ret-badge ret-badge-returned">${escHtml(label)}</span>`;
+    }
+
+    function getFilteredCampaignRows() {
+        const src = campState.scope === 'period' ? campState.period : campState.lifetime;
+        let rows = (src || []).slice();
+
+        if (!campState.includeSamples) {
+            rows = rows.filter(r => !r.is_sample);
+        }
+        if (campState.typeFilter === 'sale') {
+            rows = rows.filter(r => r.promo_type === 'sale');
+        } else if (campState.typeFilter === 'gift') {
+            rows = rows.filter(r => r.promo_type === 'bogo' || r.promo_type === 'foc');
+        } else if (campState.typeFilter === 'coupon') {
+            rows = rows.filter(r => r.promo_type === 'coupon');
+        }
+
+        const q = campState.search.trim().toLowerCase();
+        if (q !== '') {
+            rows = rows.filter(r =>
+                (r.display_name && r.display_name.toLowerCase().includes(q)) ||
+                (r.campaign && r.campaign.toLowerCase().includes(q)) ||
+                (r.promo_type_label && r.promo_type_label.toLowerCase().includes(q)) ||
+                (r.start_date && r.start_date.includes(q)) ||
+                (r.end_date && r.end_date.includes(q))
+            );
+        }
+
+        rows.sort((a, b) => {
+            if (campState.sort === 'orders_per_day') return (b.orders_per_day - a.orders_per_day) || (b.valid_orders - a.valid_orders);
+            if (campState.sort === 'valid_orders') return (b.valid_orders - a.valid_orders) || (b.net_revenue - a.net_revenue);
+            if (campState.sort === 'recent') return (b.last_ts - a.last_ts) || (b.net_revenue - a.net_revenue);
+            if (campState.sort === 'aov') return (b.aov - a.aov) || (b.net_revenue - a.net_revenue);
+            return (b.net_revenue - a.net_revenue) || (b.valid_orders - a.valid_orders);
+        });
+
+        return rows;
+    }
+
+    function renderCampaignsRowsHtml() {
+        const rows = getFilteredCampaignRows();
+        const cntEl = document.getElementById('uaeCampaignsCountMeta');
+        if (cntEl) {
+            cntEl.innerText = `${rows.length} promotion${rows.length === 1 ? '' : 's'}`;
+        }
+        if (rows.length === 0) {
+            return `<tr><td colspan="6" class="text-center py-4 ag-muted">No tagged campaigns matched this filter.</td></tr>`;
+        }
+
+        return rows.map(r => {
+            const unitsSummary = (r.paid_units > 0 && r.gift_units > 0)
+                ? `${r.paid_units.toLocaleString()} paid · ${r.gift_units.toLocaleString()} free`
+                : (r.gift_units > 0 ? `${r.gift_units.toLocaleString()} free units` : `${r.paid_units.toLocaleString()} paid units`);
+            const dateDisplay = (r.start_date === r.end_date)
+                ? escHtml(r.start_date)
+                : `${escHtml(r.start_date)} &rarr; ${escHtml(r.end_date)}`;
+            const showRawSub = r.campaign && r.display_name && r.campaign.toLowerCase() !== r.display_name.toLowerCase();
+
+            return `
+                <tr>
+                    <td>
+                        <div class="d-flex align-items-center gap-1 flex-wrap">
+                            <span class="ag-cell-title" title="${escHtml(r.display_name)}">${escHtml(r.display_name)}</span>
+                            ${resolvePromoTypeBadgeHtml(r.promo_type, r.promo_type_label)}
+                        </div>
+                        ${showRawSub ? `<div class="ag-cell-sub ag-mono" title="${escHtml(r.campaign)}">${escHtml(r.campaign)}</div>` : ''}
+                    </td>
+                    <td class="ag-mono">
+                        <div class="text-white fs-9">${dateDisplay}</div>
+                        <div class="ag-cell-sub">${r.active_days} active day${r.active_days === 1 ? '' : 's'}</div>
+                    </td>
+                    <td class="text-center ag-mono">
+                        <div class="fw-semibold text-white">${r.valid_orders.toLocaleString()}</div>
+                        <div class="ag-cell-sub ag-accent">${r.orders_per_day}/day</div>
+                    </td>
+                    <td class="text-center ag-mono">
+                        <div class="text-white fs-9">${escHtml(unitsSummary)}</div>
+                        <div class="ag-cell-sub ag-amber" title="Line discount or free gift retail value">${escHtml(r.discount_value_formatted)}</div>
+                    </td>
+                    <td class="text-end ag-mono">
+                        <div class="fw-semibold ag-emerald">${escHtml(r.net_revenue_formatted)}</div>
+                        <div class="ag-cell-sub" title="Gross product revenue excluding VAT and fees">Gross: ${escHtml(r.gross_revenue_formatted)}</div>
+                    </td>
+                    <td class="text-end ag-mono">
+                        <div class="text-white fw-medium">${escHtml(r.aov_formatted)}</div>
+                        <div class="ag-cell-sub">${r.non_valid_orders.toLocaleString()} canc/fail</div>
+                    </td>
+                </tr>
+            `;
+        }).join('');
+    }
+
     engine.renderers['coupons'] = function (res, container) {
         const d = res?.data || {};
         const k = d.kpis || {};
         const coupons = d.coupons || [];
+        campState.lifetime = d.campaigns_lifetime || [];
+        campState.period = d.campaigns_period || [];
 
         container.innerHTML = `
             <div class="row g-2 mb-3">
@@ -1608,6 +1733,70 @@ function initUaeAnalytics() {
                             </div>
                         </div>
                     </div>
+                </div>
+            </div>
+
+            <div class="card ag-card mb-3">
+                <div class="ag-card-header">
+                    <div class="d-flex flex-wrap align-items-center gap-2">
+                        <h2 class="ag-card-title me-1">Promotion &amp; Campaign Timeline</h2>
+                        <div class="ag-segmented">
+                            <button type="button" class="ag-seg-btn ${campState.scope === 'lifetime' ? 'active' : ''}" data-camp-scope="lifetime" onclick="window.UaeAnalytics.setCampaignScope('lifetime')">All-Time History</button>
+                            <button type="button" class="ag-seg-btn ${campState.scope === 'period' ? 'active' : ''}" data-camp-scope="period" onclick="window.UaeAnalytics.setCampaignScope('period')">In Date Range</button>
+                        </div>
+                        <div class="ag-segmented">
+                            <button type="button" class="ag-seg-btn ${campState.typeFilter === 'all' ? 'active' : ''}" data-camp-type="all" onclick="window.UaeAnalytics.setCampaignType('all')">All</button>
+                            <button type="button" class="ag-seg-btn ${campState.typeFilter === 'sale' ? 'active' : ''}" data-camp-type="sale" onclick="window.UaeAnalytics.setCampaignType('sale')">Sales</button>
+                            <button type="button" class="ag-seg-btn ${campState.typeFilter === 'gift' ? 'active' : ''}" data-camp-type="gift" onclick="window.UaeAnalytics.setCampaignType('gift')">BOGO &amp; Gifts</button>
+                            <button type="button" class="ag-seg-btn ${campState.typeFilter === 'coupon' ? 'active' : ''}" data-camp-type="coupon" onclick="window.UaeAnalytics.setCampaignType('coupon')">Coupons</button>
+                        </div>
+                    </div>
+                    <div class="d-flex flex-wrap align-items-center gap-2">
+                        <span class="ag-card-meta ag-mono" id="uaeCampaignsCountMeta">0 promotions</span>
+                        <input type="text" class="ag-input" style="width: 175px;" placeholder="Filter campaign or date..." aria-label="Filter campaigns" value="${escHtml(campState.search)}" oninput="window.UaeAnalytics.filterCampaigns(this.value)">
+                        <div class="ag-dropdown-wrap">
+                            <button type="button" class="ag-btn" onclick="window.UaeAnalytics.toggleMenu(event, 'uaeCampSortMenu')">${svgFilter}<span>Sort &amp; Options</span></button>
+                            <div class="ag-dropdown-menu" id="uaeCampSortMenu" style="width: 225px;" onclick="event.stopPropagation()">
+                                <span class="ag-dropdown-label">Sort Promotions By</span>
+                                <div class="d-flex flex-column gap-1 mb-2">
+                                    <button type="button" class="ag-btn justify-content-start ${campState.sort === 'net_revenue' ? 'active' : ''}" data-camp-sort="net_revenue" onclick="window.UaeAnalytics.sortCampaigns('net_revenue')">Net Valid Revenue</button>
+                                    <button type="button" class="ag-btn justify-content-start ${campState.sort === 'orders_per_day' ? 'active' : ''}" data-camp-sort="orders_per_day" onclick="window.UaeAnalytics.sortCampaigns('orders_per_day')">Orders / Day Velocity</button>
+                                    <button type="button" class="ag-btn justify-content-start ${campState.sort === 'valid_orders' ? 'active' : ''}" data-camp-sort="valid_orders" onclick="window.UaeAnalytics.sortCampaigns('valid_orders')">Valid Orders Count</button>
+                                    <button type="button" class="ag-btn justify-content-start ${campState.sort === 'recent' ? 'active' : ''}" data-camp-sort="recent" onclick="window.UaeAnalytics.sortCampaigns('recent')">Most Recent Active Date</button>
+                                    <button type="button" class="ag-btn justify-content-start ${campState.sort === 'aov' ? 'active' : ''}" data-camp-sort="aov" onclick="window.UaeAnalytics.sortCampaigns('aov')">Basket AOV</button>
+                                </div>
+                                <span class="ag-dropdown-label pt-2" style="border-top: 1px solid var(--ag-border);">Auto-Samples</span>
+                                <button type="button" class="ag-btn w-100 justify-content-between ${campState.includeSamples ? 'active' : ''}" id="uaeCampSamplesBtn" onclick="window.UaeAnalytics.toggleCampaignSamples()">
+                                    <span>Include 3ML Samples</span>
+                                    <span class="ag-mono fs-9" id="uaeCampSamplesState">${campState.includeSamples ? 'ON' : 'OFF'}</span>
+                                </button>
+                            </div>
+                        </div>
+                        <button type="button" class="ag-btn" onclick="window.UaeAnalytics.triggerExport('campaigns')">Export CSV</button>
+                    </div>
+                </div>
+                <div class="ag-table-wrap">
+                    <table class="ag-table">
+                        <colgroup>
+                            <col style="width: 28%;">
+                            <col style="width: 19%;">
+                            <col style="width: 13%;">
+                            <col style="width: 13%;">
+                            <col style="width: 15%;">
+                            <col style="width: 12%;">
+                        </colgroup>
+                        <thead>
+                            <tr>
+                                <th>Campaign &amp; Type</th>
+                                <th>Active Date Range</th>
+                                <th class="text-center">Valid Orders</th>
+                                <th class="text-center">Units &amp; Value</th>
+                                <th class="text-end">Order Revenue</th>
+                                <th class="text-end">Basket AOV</th>
+                            </tr>
+                        </thead>
+                        <tbody id="uaeCampaignsTbody">${renderCampaignsRowsHtml()}</tbody>
+                    </table>
                 </div>
             </div>
 
@@ -2462,7 +2651,37 @@ function initUaeAnalytics() {
                 url.searchParams.set('scope', retentionState.scope);
                 url.searchParams.set('min_orders', String(retentionState.minOrders));
             }
+            if (type === 'campaigns') {
+                url.searchParams.set('scope', campState.scope);
+                url.searchParams.set('include_samples', campState.includeSamples ? '1' : '0');
+            }
             window.location.href = url.toString();
+        },
+        setCampaignScope: function (sc) {
+            campState.scope = sc;
+            document.querySelectorAll('[data-camp-scope]').forEach(b => b.classList.toggle('active', b.getAttribute('data-camp-scope') === sc));
+            const tb = document.getElementById('uaeCampaignsTbody'); if (tb) tb.innerHTML = renderCampaignsRowsHtml();
+        },
+        setCampaignType: function (tp) {
+            campState.typeFilter = tp;
+            document.querySelectorAll('[data-camp-type]').forEach(b => b.classList.toggle('active', b.getAttribute('data-camp-type') === tp));
+            const tb = document.getElementById('uaeCampaignsTbody'); if (tb) tb.innerHTML = renderCampaignsRowsHtml();
+        },
+        filterCampaigns: function (v) {
+            campState.search = v || '';
+            const tb = document.getElementById('uaeCampaignsTbody'); if (tb) tb.innerHTML = renderCampaignsRowsHtml();
+        },
+        sortCampaigns: function (s) {
+            campState.sort = s;
+            document.querySelectorAll('[data-camp-sort]').forEach(b => b.classList.toggle('active', b.getAttribute('data-camp-sort') === s));
+            const tb = document.getElementById('uaeCampaignsTbody'); if (tb) tb.innerHTML = renderCampaignsRowsHtml();
+            document.getElementById('uaeCampSortMenu')?.classList.remove('show');
+        },
+        toggleCampaignSamples: function () {
+            campState.includeSamples = !campState.includeSamples;
+            document.getElementById('uaeCampSamplesBtn')?.classList.toggle('active', campState.includeSamples);
+            const st = document.getElementById('uaeCampSamplesState'); if (st) st.innerText = campState.includeSamples ? 'ON' : 'OFF';
+            const tb = document.getElementById('uaeCampaignsTbody'); if (tb) tb.innerHTML = renderCampaignsRowsHtml();
         },
         filterProducts: function (v) { prodState.search = v || ''; const tb = document.getElementById('uaeProductsTbody'); if (tb) tb.innerHTML = renderProductsRowsHtml(); },
         sortProducts: function (s) {
